@@ -1,0 +1,12 @@
+{
+  "appId": "com.malikandsons.nisa",
+  "appName": "Nisa",
+  "webDir": "dist-android",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

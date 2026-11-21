@@ -1,0 +1,21 @@
+// Cloudflare pilot server (free plan). Separate from every other project in the account.
+// Deploy: npm run cloud:deploy   (builds the web app in live mode first)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "women-rides-pilot",
+  "main": "cloud/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist-cloud",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+  },
+  // Free plan: Durable Objects must use the SQLite storage backend.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete your account · Nisa</title>
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+<p class="brand">Nisa</p>
+<h1>Delete your account</h1>
+
+<h2>In the app (fastest)</h2>
+<ol>
+<li>Open Nisa and sign in.</li>
+<li>Go to <b>Account</b> → <b>Delete account</b> and confirm.</li>
+</ol>
+<p>Your account is deleted straight away.</p>
+
+<h2>Without the app</h2>
+<p>Enter the mobile number of your account. Our team will call that number to confirm it's you, then delete the account within 7 days.</p>
+<form id="f">
+<label>Mobile number<input id="phone" inputmode="tel" autocomplete="tel" placeholder="0300 1234567" required></label>
+<label>Anything we should know (optional)<textarea id="note" maxlength="300" rows="3"></textarea></label>
+<button>Request deletion</button>
+<p id="msg" role="status"></p>
+</form>
+
+<h2>What is deleted</h2>
+<ul>
+<li>Deleted: your name, mobile number, PIN, trusted contacts, saved places, notifications, and any ID or document photos.</li>
+<li>Kept without your name for up to 2 years: trip, chat, rating, report and safety-alert records, so that safety complaints can be investigated and legal duties met.</li>
+</ul>
+<p>See our <a href="privacy.html">Privacy Policy</a>.</p>
+</main>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/deletion-request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: document.getElementById('phone').value, note: document.getElementById('note').value }) });
+    const j = await r.json().catch(() => ({}));
+    msg.textContent = r.ok ? 'Request received. We will call this number to confirm, then delete the account within 7 days.' : (j.message || 'Something went wrong. Please try again.');
+    if (r.ok) e.target.querySelector('button').disabled = true;
+  } catch { msg.textContent = 'No internet connection. Please try again.'; }
+});
+</script>
+</body>
+</html>

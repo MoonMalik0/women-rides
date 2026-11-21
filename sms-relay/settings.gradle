@@ -1,0 +1,5 @@
+// Women Rides SMS helper: a tiny app for the FOUNDER'S phone only (never on the Play Store).
+// It forwards EasyPaisa "money received" SMS to the pilot server so Captains' top-ups are
+// confirmed automatically. Build: node scripts/build-relay.mjs
+rootProject.name = 'women-rides-sms-relay'
+include ':app'

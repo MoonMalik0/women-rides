@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, CarFront, Home, ListChecks, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import { api, getSession, setSession, useLive, localStore, LIVE, closeLive } from './api.js';
+import { AppCtx, Celebrate, useApp } from './ui.jsx';
+import { applyTheme, cx } from './lib.js';
+import { Welcome, NameStep } from './screens/Auth.jsx';
+import { Verify, DriverApply, Paused } from './screens/Verify.jsx';
+import { RiderHome } from './screens/RiderHome.jsx';
+import { Offers } from './screens/Offers.jsx';
+import { Trip } from './screens/Trip.jsx';
+import { RateTrip } from './screens/Rate.jsx';
+import { DriverHome, Earnings } from './screens/DriverHome.jsx';
+import { Activity } from './screens/Activity.jsx';
+import { Safety } from './screens/Safety.jsx';
+import { Account } from './screens/Account.jsx';
+import { Track } from './screens/Track.jsx';
+import { Admin } from './screens/Admin.jsx';
+import { DriverGps } from './gps.jsx';
+import { registerForPush } from './push.js';
+
+export default function App() {
+  const path = location.pathname;
+  useEffect(() => {
+    const choice = localStore.get('wr.theme') || 'system';
+    applyTheme(choice);
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on = () => applyTheme(localStore.get('wr.theme') || 'system');
+    mq?.addEventListener?.('change', on);
+    return () => mq?.removeEventListener?.('change', on);
+  }, []);
+  if (path.startsWith('/track/')) return <Track token={path.split('/')[2]} />;
+  if (path.startsWith('/admin')) return <Admin />;
+  return <PhoneApp />;
+}
+
+function PhoneApp() {
+  const [as, setAs] = useState(getSession);
+  const signIn = (id, token) => { setSession(id, token); setAs(id); };
+  const signOut = useCallback(() => {
+    if (LIVE) { api('auth/signout', {}).catch(() => {}); closeLive(); }
+    setSession(null); setAs(null);
+  }, []);
+  useEffect(() => {
+    const out = () => { closeLive(); setSession(null); setAs(null); };
+    window.addEventListener('wr:signed-out', out);
+    return () => window.removeEventListener('wr:signed-out', out);
+  }, []);
+  if (!as) return <Welcome onSignedIn={signIn} />;
+  return <Signed key={as} as={as} signOut={signOut} />;
+}
+
+function Signed({ as, signOut }) {
+  const { data: snap, error, reload } = useLive(`state?as=${encodeURIComponent(as)}`);
+  useEffect(() => { if (LIVE) registerForPush(); }, [as]); // phone notifications for this person
+  const [toastMsg, setToast] = useState(null);
+  const [celebrate, setCelebrate] = useState(null);
+  const toastTimer = useRef(null);
+
+  const toast = useCallback((text, tone) => {
+    setToast({ text, tone });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3400);
+  }, []);
+
+  const act = useCallback(async (path, body = {}, okMsg) => {
+    try {
+      const r = await api(path, body, as);
+      if (okMsg) toast(okMsg);
+      reload();
+      return r;
+    } catch (e) {
+      toast(e.message, 'error');
+      return null;
+    }
+  }, [as, reload, toast]);
+
+  useEffect(() => { if (error?.code === 'unknown_user') signOut(); }, [error, signOut]);
+
+  // Celebrate the moments that matter: verified, driver approved.
+  const prev = useRef(null);
+  useEffect(() => {
+    if (!snap) return;
+    const p = prev.current;
+    const v = snap.me.verification.status, d = snap.me.driver?.documentsStatus;
+    if (p && p.v === 'pending' && v === 'approved') setCelebrate({ title: 'You are verified!', body: 'Welcome to a women-only ride community. Every rider and driver here passed the same ID and selfie check.' });
+    if (p && p.d === 'pending' && d === 'approved') setCelebrate({ title: 'You can drive now!', body: 'Your documents are approved. Go online whenever you are ready, and stop whenever you like.' });
+    prev.current = { v, d };
+  }, [snap]);
+
+  const ctx = useMemo(() => snap && ({
+    snap, me: snap.me, as, act, toast, reload, signOut, skew: snap.now - Date.now(), isDriver: snap.me.role === 'driver',
+  }), [snap, as, act, toast, reload, signOut]);
+
+  if (!snap) {
+    return <div className="shell no-nav center" style={{ paddingTop: 120 }}>{error ? <p className="muted">{LIVE ? "Can't reach Nisa. Check your internet connection." : "Can't reach the server. Is the prototype running?"}</p> : <p className="muted">Loading…</p>}</div>;
+  }
+
+  let screen;
+  const me = snap.me;
+  if (!me.name) screen = <NameStep />;
+  else if (me.suspended) screen = <Paused />;
+  else if (me.verification.status !== 'approved') screen = <Verify />;
+  else if (me.role === 'driver' && me.driver?.documentsStatus !== 'approved') screen = <DriverApply />;
+  else screen = <Main />;
+
+  return (
+    <AppCtx.Provider value={ctx}>
+      {screen}
+      {LIVE && snap.driver?.online && <DriverGps />}
+      <PushBanners />
+      {toastMsg && <div className={cx('toast', toastMsg.tone === 'error' && 'error')} role="status">{toastMsg.text}</div>}
+      <Celebrate open={Boolean(celebrate)} title={celebrate?.title} onClose={() => setCelebrate(null)} cta="Let's go">{celebrate?.body}</Celebrate>
+    </AppCtx.Provider>
+  );
+}
+
+function Main() {
+  const { snap, isDriver } = useApp();
+  const [tab, setTab] = useState('home');
+  const trip = snap.trip;
+  if (trip && trip.status === 'completed') return <RateTrip />;
+  if (trip && trip.status !== 'cancelled') return <Trip />;
+  if (!isDriver && snap.request) return <Offers />;
+
+  const tabs = isDriver
+    ? [{ id: 'home', label: 'Drive', icon: CarFront }, { id: 'earnings', label: 'Earnings', icon: Wallet }, { id: 'safety', label: 'Safety', icon: ShieldCheck }, { id: 'account', label: 'Account', icon: UserRound }]
+    : [{ id: 'home', label: 'Ride', icon: Home }, { id: 'activity', label: 'Activity', icon: ListChecks }, { id: 'safety', label: 'Safety', icon: ShieldCheck }, { id: 'account', label: 'Account', icon: UserRound }];
+  const pendingCases = snap.cases.some((c) => c.status !== 'resolved');
+  const body = {
+    home: isDriver ? <DriverHome goTab={setTab} /> : <RiderHome goTab={setTab} />,
+    earnings: <Earnings />,
+    activity: <Activity />,
+    safety: <Safety />,
+    account: <Account />,
+  }[tab];
+  return (
+    <div className="shell">
+      {body}
+      <nav className="tabbar" aria-label="Main">
+        <div className="tabbar-inner">
+          {tabs.map((t) => (
+            <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} aria-label={t.label} onClick={() => { setTab(t.id); window.scrollTo(0, 0); }}>
+              <span className="pill"><t.icon size={21} strokeWidth={tab === t.id ? 2.4 : 1.9} />{tab === t.id && <span>{t.label}</span>}</span>
+              {t.id === 'safety' && pendingCases && tab !== 'safety' && <span className="dot" aria-label="Report update" />}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+
+/** Phone-style notification banners (stand-in for push notifications). */
+function PushBanners() {
+  const { snap } = useApp();
+  const seen = useRef(null);
+  const [shown, setShown] = useState([]);
+  useEffect(() => {
+    const list = snap.notifications;
+    if (seen.current === null) { seen.current = new Set(list.map((n) => n.id)); return; }
+    const fresh = list.filter((n) => !seen.current.has(n.id));
+    fresh.forEach((n) => seen.current.add(n.id));
+    if (!fresh.length) return;
+    setShown((s) => [...s, ...fresh].slice(-3));
+    for (const n of fresh) setTimeout(() => setShown((s) => s.filter((x) => x.id !== n.id)), n.kind === 'danger' ? 9000 : 5000);
+  }, [snap.notifications]);
+  if (!shown.length) return null;
+  return (
+    <div className="push-stack" aria-live="polite">
+      {shown.map((n) => (
+        <button key={n.id} className={cx('push', n.kind === 'danger' && 'danger')} onClick={() => setShown((s) => s.filter((x) => x.id !== n.id))}>
+          <span className="app-icon"><Bell size={16} /></span>
+          <span className="grow">{n.text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
