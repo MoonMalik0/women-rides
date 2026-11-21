@@ -107,7 +107,7 @@ function OfferCard({ o, best, why, riderFare, promo, now, onChoose }) {
   return (
     <div className="card" style={{ position: 'relative', ...(best ? { boxShadow: 'var(--shadow-soft), inset 0 0 0 2px var(--brand)' } : {}) }}>
       {best && <span className="sticker" style={{ position: 'absolute', marginTop: -26, marginLeft: -4 }}>Best match</span>}
-      {best && why && <p className="small strong" style={{ color: 'var(--brand)', margin: '2px 0 10px' }}>{why}</p>}
+      {best && why && <p className="small strong" style={{ color: 'var(--brand-text)', margin: '2px 0 10px' }}>{why}</p>}
       <div className="offer-card">
         <Avatar name={o.driverName} id={o.driverId} verified />
         <div style={{ minWidth: 0 }}>

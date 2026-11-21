@@ -73,7 +73,7 @@ The prototype server has "demo robots" (switch them off in the safety console, o
 - **Launch zone:** rides only start and end inside the zone in `core/zone.js`. The current outline is a PLACEHOLDER around Punjab University New Campus, so confirm your real zone. Riders whose phone is outside see the waitlist instead of the ride screen.
 - **Waitlist:** sector plus an optional phone number. Signed-in people use their account number. It shows "You're #N in your sector" and an "Invite friends" button.
 - **Payouts tonight:** in the safety console (`http://<PC address>:8787/admin`), the **SAFE-LAUNCH payouts** panel lists each Captain, her EasyPaisa number (set in her Account, defaults to her login number) and what's owed. "Copy list" gives a text summary. "Mark paid" records it and tells the Captain.
-- **Testing away from the zone:** in the console, set **Zone check: off**. The server still only accepts rides inside the zone. Start the server with `LAUNCH_ZONE=off` to serve the whole city again.
+- **Service area:** rides work anywhere in Lahore. To go back to the campus-only beta, start the server with `LAUNCH_ZONE=campus` (or set that variable on the Worker). With the zone on, the console's **Zone check: off** skips the phone's location check, but the server still only accepts rides inside the zone.
 
 ## Pilot server on Cloudflare (free plan)
 

@@ -43,7 +43,7 @@ export function Trip() {
           </div>
           {isDriver && t.note && <div className="banner mt"><StickyNote size={18} /><div className="small"><b>Rider's note:</b> {t.note}</div></div>}
           <div className="between mt" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-            <span className="row" style={{ gap: 6 }}><Wallet size={18} color="var(--brand)" /><b className="num" style={{ fontSize: 18 }}>{money(t.promo ? t.promo.riderPays : t.fare)}</b><span className="small muted">{t.promo ? (isDriver ? 'to collect in cash' : 'you pay in cash') : 'cash'}</span></span>
+            <span className="row" style={{ gap: 6 }}><Wallet size={18} color="var(--brand-text)" /><b className="num" style={{ fontSize: 18 }}>{money(t.promo ? t.promo.riderPays : t.fare)}</b><span className="small muted">{t.promo ? (isDriver ? 'to collect in cash' : 'you pay in cash') : 'cash'}</span></span>
             <span className="badge"><Lock size={12} /> Fare locked</span>
           </div>
           {t.promo && (

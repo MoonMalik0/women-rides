@@ -309,3 +309,31 @@ test('scooty and premium requests reach only drivers with that vehicle', () => {
     assert.equal(trip.vehicle, vehicle);
   }
 });
+
+test('one account can switch between riding and driving', () => {
+  const { store } = setup();
+  // A rider switches to driving: she has to apply first, then can switch back.
+  store.switchRole('r1', 'driver');
+  assert.equal(store.snapshot('r1').me.role, 'driver');
+  assert.equal(store.snapshot('r1').me.driver.documentsStatus, 'none');
+  store.switchRole('r1', 'rider');
+  assert.equal(store.snapshot('r1').me.role, 'rider');
+  // An approved driver can ride, then drive again with her approval kept.
+  store.setOnline('d6', false); // demo drivers start online
+  store.switchRole('d6', 'rider');
+  store.switchRole('d6', 'driver');
+  assert.equal(store.snapshot('d6').me.driver.documentsStatus, 'approved');
+  assert.throws(() => store.switchRole('r1', 'pilot'), code('bad_role'));
+  // Not while a ride request is open.
+  store.requestRide('r1', { pickupId: 'liberty', dropoffId: 'modeltown' });
+  assert.throws(() => store.switchRole('r1', 'driver'), code('already_requesting'));
+});
+
+test('an online driver must go offline before switching to riding', () => {
+  const { store } = setup();
+  store.setOnline('d1', true);
+  assert.throws(() => store.switchRole('d1', 'rider'), code('online'));
+  store.setOnline('d1', false);
+  store.switchRole('d1', 'rider');
+  assert.equal(store.snapshot('d1').me.role, 'rider');
+});

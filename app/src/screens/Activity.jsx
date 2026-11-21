@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Flag, Lock, Star, XCircle } from 'lucide-react';
-import { Avatar, EmptyState, Sheet, useApp } from '../ui.jsx';
+import { Avatar, EmptyState, Sheet, useApp, PageTop } from '../ui.jsx';
 import { money, relDay, time } from '../lib.js';
 import { ReportSheet } from './Safety.jsx';
 import { VehicleIcon } from '../vehicles.jsx';
@@ -17,7 +17,7 @@ export function Activity() {
   }
   return (
     <>
-      <header className="topbar"><div className="title grow">Activity</div></header>
+      <PageTop title="My trips" />
       <div className="page">
         {groups.length === 0 ? (
           <div className="card mt"><EmptyState title="No trips yet">Your trips and receipts will appear here.</EmptyState></div>

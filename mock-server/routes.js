@@ -180,6 +180,7 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
     R('POST', 'auth/signout', (c) => (live ? store.signOut(c.token) : { ok: true })),
 
     R('POST', 'profile', (c) => store.setProfile(who(c), c.body)),
+    R('POST', 'role', (c) => store.switchRole(who(c), c.body.role)),
     R('POST', 'verification/start', async (c) => {
       const me = who(c);
       if (!live) return store.startVerification(me);

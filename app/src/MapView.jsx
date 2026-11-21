@@ -16,6 +16,9 @@ const LAHORE = [74.3436, 31.5204];
 // Bundled map worker (keeps the map working inside the Android app, no CDN needed).
 maplibregl.setWorkerUrl(workerUrl);
 const isDark = () => document.documentElement.classList.contains('dark');
+/** Her chosen colour (set on <html> by applyTheme). */
+const brand = () => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#e5487f';
+const INK = '#1b181e';
 
 const CAR_SVG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg>';
 
@@ -108,15 +111,15 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
     const tuneDark = () => {
       for (const l of m.getStyle()?.layers ?? []) {
         try {
-          if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#2b2433');
+          if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#1c1a1f');
           else if (l.type === 'fill' && /water/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#1d3142');
           else if (l.type === 'fill' && /park|wood|grass/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#27362c');
-          else if (l.type === 'fill' && /building/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#362e40');
+          else if (l.type === 'fill' && /building/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#29262d');
           else if (l.type === 'line' && /highway|road|street|bridge|tunnel/.test(l.id)) {
-            m.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? '#241e2b' : '#5d5170');
+            m.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? '#17151a' : '#45414b');
           } else if (l.type === 'symbol' && l.paint?.['text-color'] !== undefined) {
-            m.setPaintProperty(l.id, 'text-color', '#d9d0e4');
-            m.setPaintProperty(l.id, 'text-halo-color', '#2b2433');
+            m.setPaintProperty(l.id, 'text-color', '#d6d2da');
+            m.setPaintProperty(l.id, 'text-halo-color', '#1c1a1f');
           }
         } catch { /* a layer we don't know: leave it */ }
       }
@@ -126,11 +129,11 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
       if (isDark()) { tuneDark(); return; }
       for (const l of m.getStyle()?.layers ?? []) {
         try {
-          if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#ebe6f0');
+          if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#efece8');
           else if (l.type === 'fill' && /water/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#c9dcea');
           else if (l.type === 'fill' && /park|wood|grass/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#dcead8');
           else if (l.type === 'line' && /highway|road|street|bridge|tunnel/.test(l.id)) {
-            m.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? '#cbc1d6' : '#ffffff');
+            m.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? '#d9d4ce' : '#ffffff');
           }
         } catch { /* a layer we don't know: leave it */ }
       }
@@ -139,13 +142,13 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
       tuneLight();
       if (m.getSource('route')) return;
       m.addSource('zone', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      m.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', paint: { 'fill-color': '#7b3fb0', 'fill-opacity': 0.07 } });
-      m.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': '#7b3fb0', 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.7 } });
+      m.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', paint: { 'fill-color': brand(), 'fill-opacity': 0.1 } });
+      m.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': brand(), 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.7 } });
       m.addSource('route', { type: 'geojson', data: line([]) });
       m.addSource('approach', { type: 'geojson', data: line([]) });
-      m.addLayer({ id: 'approach', type: 'line', source: 'approach', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7b3fb0', 'line-width': 4, 'line-dasharray': [0.6, 1.6], 'line-opacity': 0.75 } });
-      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.9 } });
-      m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5b2a86', 'line-width': 5 } });
+      m.addLayer({ id: 'approach', type: 'line', source: 'approach', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': INK, 'line-width': 4, 'line-dasharray': [0.6, 1.6], 'line-opacity': 0.75 } });
+      m.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': INK, 'line-width': 9, 'line-opacity': 0.9 } });
+      m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': brand(), 'line-width': 5 } });
       setReady((n) => n + 1);
     };
     m.on('style.load', addLayers);
@@ -156,10 +159,14 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
     // Follow the phone's light/dark setting.
     const obs = new MutationObserver(() => {
       const want = STYLES[isDark() ? 'dark' : 'light'];
-      if (m.__style !== want) { m.__style = want; m.setStyle(want); }
+      if (m.__style !== want) { m.__style = want; m.setStyle(want); return; }
+      // She picked a new colour: repaint the route and zone.
+      try {
+        for (const [id, prop] of [['route', 'line-color'], ['zone-line', 'line-color'], ['zone-fill', 'fill-color']]) if (m.getLayer(id)) m.setPaintProperty(id, prop, brand());
+      } catch { /* style still loading */ }
     });
     m.__style = STYLES[isDark() ? 'dark' : 'light'];
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-accent'] });
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(box.current);
     return () => { obs.disconnect(); ro.disconnect(); markers.current.clear(); m.remove(); map.current = null; };

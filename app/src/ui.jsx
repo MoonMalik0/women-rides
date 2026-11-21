@@ -1,11 +1,49 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { BadgeCheck, ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
+import { BadgeCheck, ChevronLeft, ChevronRight, Menu, Star, X } from 'lucide-react';
 import { Mascot } from './Mascot.jsx';
-import { avatarColour, cx } from './lib.js';
+import { ACCENTS, accentOf, applyTheme, avatarColour, cx } from './lib.js';
 
 // ------------------------------------------------------------ app context
 export const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
+/** Page navigation from the side menu: { tab, go(tab), openMenu() }. */
+export const NavCtx = createContext(null);
+export const useNav = () => useContext(NavCtx) ?? { tab: 'home', go: () => {}, openMenu: () => {} };
+
+/** Header for the pages opened from the side menu: back to home, title, menu. */
+export function PageTop({ title, right }) {
+  const nav = useNav();
+  return (
+    <header className="topbar">
+      <button className="icon-btn" aria-label="Back to home" onClick={() => nav.go('home')}><ChevronLeft size={22} /></button>
+      <div className="title grow">{title}</div>
+      {right}
+      <button className="icon-btn" aria-label="Open menu" onClick={nav.openMenu}><Menu size={20} /></button>
+    </header>
+  );
+}
+
+// ------------------------------------------------------------- her colour
+/** Colour swatches: she picks the app's colour. Saved on this phone only. */
+export function ColourPicker({ compact }) {
+  const read = () => { try { return localStorage.getItem('wr.accent'); } catch { return null; } };
+  const [pick, setPick] = useState(() => accentOf(read()).id);
+  const choose = (id) => {
+    try { localStorage.setItem('wr.accent', id); } catch { /* private mode */ }
+    let theme = 'system';
+    try { theme = localStorage.getItem('wr.theme') || 'system'; } catch { /* ignore */ }
+    applyTheme(theme, id);
+    setPick(id);
+  };
+  return (
+    <div className={cx('swatches', compact && 'compact')} role="radiogroup" aria-label="App colour">
+      {ACCENTS.map((a) => (
+        <button key={a.id} type="button" role="radio" aria-checked={pick === a.id} aria-label={a.name} title={a.name}
+          className="swatch" style={{ '--sw': a.c }} onClick={() => choose(a.id)} />
+      ))}
+    </div>
+  );
+}
 
 // ----------------------------------------------------------------- layout
 export function TopBar({ title, onBack, right, children }) {

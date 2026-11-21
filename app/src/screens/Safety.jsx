@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronDown, Flag, HeartHandshake, Lightbulb, Moon, Phone, PhoneCall, Plus, ShieldCheck, Trash2, UserX, Users } from 'lucide-react';
-import { Banner, Confirm, EmptyState, Hero, Segmented, SectionTitle, Sheet, Toggle, useApp } from '../ui.jsx';
+import { Banner, Confirm, EmptyState, Hero, Segmented, SectionTitle, Sheet, Toggle, useApp, PageTop } from '../ui.jsx';
 import { cx, relDay, time } from '../lib.js';
 
 const STATUS = { received: ['Received', 'warn'], reviewing: ['Being reviewed', ''], resolved: ['Resolved', 'ok'] };
@@ -15,7 +15,7 @@ export function Safety() {
   const isDriver = me.role === 'driver';
   return (
     <>
-      <header className="topbar"><div className="title grow">Safety</div></header>
+      <PageTop title="Safety" />
       <div className="page">
         <Hero eyebrow="Your safety toolkit" title={me.trustedContacts.length ? `${me.trustedContacts.length} trusted contact${me.trustedContacts.length > 1 ? 's' : ''} ready` : 'Add someone who has your back'} pose="hero">
           SOS · live trip sharing · route watch · hidden numbers

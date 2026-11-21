@@ -36,7 +36,7 @@ function DeskVerify() {
             <ul className="checklist">
               <li><Check size={18} color="var(--ok)" /> CNIC photos received</li>
               <li><Check size={18} color="var(--ok)" /> Selfie received</li>
-              <li><Clock size={18} color="var(--brand)" /> Waiting for a staff member</li>
+              <li><Clock size={18} color="var(--brand-text)" /> Waiting for a staff member</li>
             </ul>
           </div>
           <p className="small muted">At the sign-up desk? Show this code to be approved now: <b>{v.ref}</b></p>
@@ -135,7 +135,7 @@ function AppVerify() {
             <ul className="checklist">
               <li><Check size={18} color="var(--ok)" /> CNIC photos received</li>
               <li><Check size={18} color="var(--ok)" /> Live selfie received</li>
-              <li><Clock size={18} color="var(--brand)" /> Matching your face to your CNIC</li>
+              <li><Clock size={18} color="var(--brand-text)" /> Matching your face to your CNIC</li>
             </ul>
           </div>
         </div>
@@ -285,7 +285,7 @@ export function DriverApply() {
         {step === 0 && (
           <>
             <h1>What will you drive?</h1>
-            <p className="muted">Bicycles and scooties are great for short campus trips. Cars carry up to 3 passengers.</p>
+            <p className="muted">Bicycles and scooties are great for short trips. Cars carry up to 3 passengers.</p>
             {VEHICLE_LIST.map((o) => (
               <button key={o.id} className={cx('doc-tile', form.vehicleType === o.id && 'done')} onClick={() => set({ vehicleType: o.id })} aria-pressed={form.vehicleType === o.id}>
                 <span className="v3d-tile"><VehicleIcon type={o.id} size={48} /></span>
@@ -294,6 +294,7 @@ export function DriverApply() {
               </button>
             ))}
             <button className="btn" onClick={() => setStep(1)}>Continue</button>
+            <button className="link-btn" onClick={() => act('role', { role: 'rider' }, 'Rider mode on')}>Not now, keep riding</button>
           </>
         )}
         {step === 1 && (
@@ -325,7 +326,7 @@ export function DriverApply() {
             <h1>Our code of conduct</h1>
             <p className="muted">These rules protect you and your riders. Breaking them can mean removal from the app.</p>
             <ul className="checklist card">
-              {CONDUCT.map((c) => <li key={c} style={{ alignItems: 'flex-start' }}><BadgeCheck size={18} color="var(--brand)" style={{ flex: '0 0 18px', marginTop: 2 }} /> <span>{c}</span></li>)}
+              {CONDUCT.map((c) => <li key={c} style={{ alignItems: 'flex-start' }}><BadgeCheck size={18} color="var(--brand-text)" style={{ flex: '0 0 18px', marginTop: 2 }} /> <span>{c}</span></li>)}
             </ul>
             <label className="check"><input type="checkbox" checked={form.conductAccepted} onChange={(e) => set({ conductAccepted: e.target.checked })} /> I have read and agree to the code of conduct</label>
             <button className="btn" disabled={!form.conductAccepted} onClick={() => act('driver/apply', form, 'Application sent')}>Send application</button>

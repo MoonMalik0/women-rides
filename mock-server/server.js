@@ -22,8 +22,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 // The Android app is served from its own origin, so the API allows cross-origin calls (prototype only).
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 // Demo robots: unused demo drivers answer requests and robot riders ask a real driver (see store.js).
-// Private beta: rides only inside LAUNCH_ZONE (core/zone.js). LAUNCH_ZONE=off serves the whole city.
-const store = createStore({ bots: process.env.DEMO_BOTS !== "off", routeLookup: (a, b) => maps.routeOrEstimate(a, b), launchZone: process.env.LAUNCH_ZONE === "off" ? null : LAUNCH_ZONE });
+// Rides anywhere in Lahore. LAUNCH_ZONE=campus limits rides to the beta outline in core/zone.js.
+const store = createStore({ bots: process.env.DEMO_BOTS !== "off", routeLookup: (a, b) => maps.routeOrEstimate(a, b), launchZone: process.env.LAUNCH_ZONE === "campus" ? LAUNCH_ZONE : null });
 setInterval(() => store.tick(), 1000); // moves drivers on the map, runs route watch
 
 const TYPES = {

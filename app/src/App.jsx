@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, CarFront, Home, ListChecks, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, CarFront, Home, ListChecks, LogOut, ShieldCheck, UserRound, Wallet, X } from 'lucide-react';
 import { api, getSession, setSession, useLive, localStore, LIVE, closeLive } from './api.js';
-import { AppCtx, Celebrate, useApp } from './ui.jsx';
+import { AppCtx, Avatar, Celebrate, ColourPicker, NavCtx, Segmented, useApp, useNav } from './ui.jsx';
+import { VehicleIcon } from './vehicles.jsx';
 import { applyTheme, cx } from './lib.js';
 import { Welcome, NameStep } from './screens/Auth.jsx';
 import { Verify, DriverApply, Paused } from './screens/Verify.jsx';
@@ -116,39 +117,100 @@ function Signed({ as, signOut }) {
 function Main() {
   const { snap, isDriver } = useApp();
   const [tab, setTab] = useState('home');
+  const [menu, setMenu] = useState(false);
+  const nav = useMemo(() => ({ tab, go: (t) => { setTab(t); setMenu(false); window.scrollTo(0, 0); }, openMenu: () => setMenu(true) }), [tab]);
   const trip = snap.trip;
   if (trip && trip.status === 'completed') return <RateTrip />;
   if (trip && trip.status !== 'cancelled') return <Trip />;
   if (!isDriver && snap.request) return <Offers />;
 
-  const tabs = isDriver
-    ? [{ id: 'home', label: 'Drive', icon: CarFront }, { id: 'earnings', label: 'Earnings', icon: Wallet }, { id: 'safety', label: 'Safety', icon: ShieldCheck }, { id: 'account', label: 'Account', icon: UserRound }]
-    : [{ id: 'home', label: 'Ride', icon: Home }, { id: 'activity', label: 'Activity', icon: ListChecks }, { id: 'safety', label: 'Safety', icon: ShieldCheck }, { id: 'account', label: 'Account', icon: UserRound }];
-  const pendingCases = snap.cases.some((c) => c.status !== 'resolved');
   const body = {
-    home: isDriver ? <DriverHome goTab={setTab} /> : <RiderHome goTab={setTab} />,
+    home: isDriver ? <DriverHome goTab={nav.go} /> : <RiderHome goTab={nav.go} />,
     earnings: <Earnings />,
     activity: <Activity />,
     safety: <Safety />,
     account: <Account />,
-  }[tab];
+  }[tab] ?? null;
   return (
-    <div className="shell">
-      {body}
-      <nav className="tabbar" aria-label="Main">
-        <div className="tabbar-inner">
-          {tabs.map((t) => (
-            <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} aria-label={t.label} onClick={() => { setTab(t.id); window.scrollTo(0, 0); }}>
-              <span className="pill"><span className="ic"><t.icon size={21} strokeWidth={tab === t.id ? 2.4 : 1.9} /></span><span className="lbl">{t.label}</span></span>
-              {t.id === 'safety' && pendingCases && tab !== 'safety' && <span className="dot" aria-label="Report update" />}
-            </button>
-          ))}
-        </div>
-      </nav>
-    </div>
+    <NavCtx.Provider value={nav}>
+      <div className={cx('shell', 'no-tabs', tab === 'home' && 'is-home')}>{body}</div>
+      <SideMenu open={menu} onClose={() => setMenu(false)} />
+    </NavCtx.Provider>
   );
 }
 
+/** Side menu: who she is, switch between riding and driving, pages, her colour, light/dark. */
+function SideMenu({ open, onClose }) {
+  const { snap, me, act, isDriver, signOut } = useApp();
+  const { tab, go } = useNav();
+  const [theme, setTheme] = useState(() => localStore.get('wr.theme') || 'system');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const esc = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open, onClose]);
+  if (!open) return null;
+  const pendingCases = snap.cases.some((c) => c.status !== 'resolved');
+  const items = [
+    { id: 'home', label: isDriver ? 'Drive' : 'Ride', icon: isDriver ? CarFront : Home },
+    isDriver ? { id: 'earnings', label: 'Earnings', icon: Wallet } : { id: 'activity', label: 'My trips', icon: ListChecks },
+    { id: 'safety', label: 'Safety', icon: ShieldCheck, dot: pendingCases },
+    { id: 'account', label: 'Account', icon: UserRound },
+  ];
+  const offlineFirst = isDriver && snap.driver?.online;
+  const docs = me.driver?.documentsStatus;
+  const switchTo = isDriver ? 'rider' : 'driver';
+  async function doSwitch() {
+    setBusy(true);
+    const r = await act('role', { role: switchTo }, switchTo === 'driver' ? (docs === 'approved' ? 'Driver mode on' : "Let's set up driving") : 'Rider mode on');
+    setBusy(false);
+    if (r) go('home');
+  }
+  const changeTheme = (v) => { setTheme(v); localStore.set('wr.theme', v); applyTheme(v); };
+  return (
+    <div className="drawer-scrim" onClick={onClose}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+        <div className="between">
+          <div className="row" style={{ gap: 12 }}>
+            <Avatar name={me.name} id={me.id} verified />
+            <div><b style={{ fontSize: 17 }}>{me.name}</b><div className="tiny muted">{me.rating == null ? 'New' : `★ ${Number(me.rating).toFixed(1)}`} · {isDriver ? 'Driver' : 'Rider'}</div></div>
+          </div>
+          <button className="icon-btn" aria-label="Close menu" onClick={onClose}><X size={20} /></button>
+        </div>
+
+        <button className="switch-cta" disabled={busy || offlineFirst} onClick={doSwitch}>
+          <VehicleIcon type={isDriver ? 'scooty' : me.driver?.vehicleType ?? 'car'} size={60} />
+          <span className="grow">
+            <span className="tiny strong" style={{ opacity: 0.75, display: 'block' }}>{isDriver ? 'Need a ride?' : docs === 'approved' ? 'Ready to earn?' : 'Earn on your own time'}</span>
+            <b style={{ display: 'block', fontSize: 17 }}>{busy ? 'Switching…' : isDriver ? 'Switch to riding' : 'Switch to driving'}</b>
+            {offlineFirst && <span className="tiny" style={{ display: 'block' }}>Go offline first</span>}
+          </span>
+          <span className="go"><ArrowRight size={20} /></span>
+        </button>
+
+        <nav className="drawer-nav" aria-label="Pages">
+          {items.map((t) => (
+            <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              <t.icon size={20} /> <span className="grow">{t.label}</span>{t.dot && <i className="nav-dot" aria-label="Update" />}
+            </button>
+          ))}
+        </nav>
+
+        <div className="drawer-sect">
+          <div className="tiny strong muted">Your colour</div>
+          <ColourPicker />
+        </div>
+        <div className="drawer-sect">
+          <div className="tiny strong muted">Light or dark</div>
+          <Segmented value={theme} onChange={changeTheme} label="Light or dark" options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+        </div>
+        <button className="drawer-out" onClick={signOut}><LogOut size={18} /> Sign out</button>
+      </aside>
+    </div>
+  );
+}
 
 /** Phone-style notification banners (stand-in for push notifications), plus the app's short messages. */
 function PushBanners({ toastMsg, closeToast }) {

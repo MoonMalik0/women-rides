@@ -87,7 +87,7 @@ export class Hub extends DurableObject {
         live: true,
         bots: false,
         routeLookup: (a, b) => maps.routeOrEstimate(a, b),
-        launchZone: env.LAUNCH_ZONE === 'off' ? null : LAUNCH_ZONE,
+        launchZone: env.LAUNCH_ZONE === 'campus' ? LAUNCH_ZONE : null, // whole Lahore unless set to 'campus'
       });
       await this.load();
       // ID and document photos: kept in this object's own storage, deleted once staff decide.

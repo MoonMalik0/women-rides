@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Briefcase, CarFront, ChevronRight, Clock, Gift, Home, LocateFixed, Lock, MapPin, Minus, Moon, Plus, Search, ShieldCheck, Star, UsersRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, Briefcase, ChevronRight, Clock, Gift, Home, Lock, MapPin, Menu, Minus, Moon, Plus, Search, UsersRound, Wallet, X } from 'lucide-react';
 import { suggestFare, minRiderFare } from '@core/offers.js';
 import { promoSplit } from '@core/promo.js';
 import { roadKm, etaMinutes, haversineKm } from '@core/geo.js';
@@ -7,12 +7,13 @@ import { MapView } from '../MapView.jsx';
 import { PlacePicker } from '../PlacePicker.jsx';
 import { useDeviceZone, WaitlistCard } from '../Zone.jsx';
 import { api } from '../api.js';
-import { Avatar, Banner, Sheet, Tile, SectionTitle, useApp } from '../ui.jsx';
-import { cx, greeting, money, trips } from '../lib.js';
-import { VehicleIcon, countByType } from '../vehicles.jsx';
+import { Avatar, Sheet, useApp, useNav } from '../ui.jsx';
+import { cx, greeting, money } from '../lib.js';
+import { VehicleIcon, aVehicle } from '../vehicles.jsx';
 
 export function RiderHome({ goTab }) {
   const { snap, me } = useApp();
+  const nav = useNav();
   const home = me.savedPlaces.home;
   const work = me.savedPlaces.work;
   const recent = useMemo(() => {
@@ -28,64 +29,65 @@ export function RiderHome({ goTab }) {
   const [waitlist, setWaitlist] = useState(false);
   const book = (b) => (locked ? setWaitlist(true) : setBooking(b));
   const unsure = device.status === 'denied' || device.status === 'failed';
+  const nearby = snap.nearby.length;
+  // One short line, only when it matters: night sharing, or no trusted contact yet.
+  const tip = !me.trustedContacts.length
+    ? { icon: <UsersRound size={16} />, text: 'Add a trusted contact for SOS alerts', go: 'safety' }
+    : snap.night ? { icon: <Moon size={16} />, text: me.settings.autoShare === 'off' ? 'Night: turn on auto-share in Safety' : `Night: trips shared with ${me.trustedContacts[0].name}`, go: 'safety' } : null;
 
   return (
-    <>
-      <header className="topbar">
-        <div className="grow">
-          <div className="tiny muted strong">{new Date(snap.now).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1 style={{ fontSize: 26 }}>{greeting(snap.now)}, {me.name}</h1>
-        </div>
+    <div className="home">
+      <header className="home-top">
+        <button className="icon-btn" aria-label="Open menu" onClick={nav.openMenu}><Menu size={20} /></button>
+        <span className="home-brand"><span className="logo-mark sm">N</span> Nisa</span>
         <button className="icon-btn" aria-label="Account" onClick={() => goTab('account')}><Avatar name={me.name} id={me.id} /></button>
       </header>
-      <div className="page">
-        <div className="card tight" style={{ padding: 0, overflow: 'hidden' }}>
-          <MapView height={190} label="Women drivers near you" zone={snap.zone?.polygon}
-            points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car', vehicle: n.vehicleType }))]} />
-          <div style={{ padding: 14 }}>
-            <button className="input row" style={{ cursor: 'pointer', textAlign: 'left', fontWeight: 750, fontSize: 17, minHeight: 58 }} onClick={() => book({})}>
-              <Search size={20} color="var(--brand)" /> Where to?
-            </button>
-            {snap.zone && <div className="tiny muted mt" style={{ paddingLeft: 4 }}>Private beta: rides inside {snap.zone.short} (the shaded area)</div>}
-            {locked && device.status !== 'checking' && (
-              <div className="banner warn mt"><MapPin size={18} /><div className="small grow">
-                {unsure ? <>Turn on location so we can check you're at {snap.zone.short}. You need to be there to book.</> : <>You're outside {snap.zone.short}. Rides start and end inside the shaded area.</>}
-                <div className="row mt" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn sm" onClick={device.recheck}><LocateFixed size={16} /> Check again</button>
-                  {!unsure && <button className="btn sm quiet" onClick={() => setWaitlist(true)}>Join the waitlist</button>}
-                </div>
-              </div></div>
-            )}
-            <div className="chips mt">
-              {home && <button className="chip" onClick={() => book({ pickup: work ?? snap.places[0], dropoff: home })}><Home size={16} /> Home</button>}
-              {work && <button className="chip" onClick={() => book({ dropoff: work })}><Briefcase size={16} /> Work</button>}
-              {recent.map((p) => (
-                <button key={p.name} className="chip" onClick={() => book({ dropoff: p })}><Clock size={16} /> {p.name}</button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {snap.night && (me.trustedContacts.length
-          ? <div className="mt"><Banner icon={<Moon size={18} />} title="Night mode is on">{me.settings.autoShare === 'off' ? 'Tip: turn on auto-share in Safety so someone always knows where you are.' : `Your trips are shared with ${me.trustedContacts.map((c) => c.name).join(', ')} automatically.`}</Banner></div>
-          : <div className="mt"><Banner tone="warn" icon={<Moon size={18} />} title="Riding at night?" action={<button className="btn sm" onClick={() => goTab('safety')}>Add a trusted contact</button>}>Add someone who gets your live trip automatically.</Banner></div>)}
-        {!snap.night && !me.trustedContacts.length && (
-          <div className="mt"><Banner icon={<UsersRound size={18} />} title="Add a trusted contact" action={<button className="btn sm" onClick={() => goTab('safety')}>Add now</button>}>They can follow your trip live and get your SOS alerts.</Banner></div>
-        )}
-
-        <SectionTitle>Your rides</SectionTitle>
-        <div className="bento">
-          <Tile tone={1} label="Drivers nearby" value={snap.nearby.length} sub={countByType(snap.nearby) || 'None online right now'} icon={<CarFront size={18} />} />
-          <Tile tone={2} label="Your rating" value={me.rating == null ? 'New' : Number(me.rating).toFixed(1)} sub={`${trips(me.trips)}`} icon={<Star size={18} />} />
-          <Tile tone={3} label="Safety" value={me.trustedContacts.length} sub={me.trustedContacts.length === 1 ? 'trusted contact' : 'trusted contacts'} icon={<ShieldCheck size={18} />} onClick={() => goTab('safety')} />
-          <Tile tone={4} label="Price promise" sub="The fare you agree is locked. Report anyone who asks for more." icon={<Lock size={18} />} />
-        </div>
+      <div className="home-hello">
+        <div className="tiny muted strong">{new Date(snap.now).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <h1>{greeting(snap.now)},<br /><span className="hl">{me.name}</span></h1>
       </div>
+
+      <div className="home-map">
+        <MapView height="100%" label="Women drivers near you" zone={snap.zone?.polygon}
+          points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car', vehicle: n.vehicleType }))]} />
+        <span className="map-chip"><span className="live-dot" /> {nearby ? `${nearby} women driving nearby` : 'No drivers online right now'}</span>
+      </div>
+
+      {locked && device.status !== 'checking' && (
+        <div className="banner warn"><MapPin size={18} /><div className="small grow">
+          {unsure ? <>Turn on location to check you're at {snap.zone.short}.</> : <>You're outside {snap.zone.short}.</>}{' '}
+          <button className="link-btn" onClick={unsure ? device.recheck : () => setWaitlist(true)}>{unsure ? 'Check again' : 'Join the waitlist'}</button>
+        </div></div>
+      )}
+
+      <button className="where" onClick={() => book({})}>
+        <Search size={20} /> <span className="grow">Where to?</span>
+        <span className="go"><ArrowRight size={20} /></span>
+      </button>
+      <div className="chips">
+        {home && <button className="chip" onClick={() => book({ pickup: work ?? snap.places[0], dropoff: home })}><Home size={16} /> Home</button>}
+        {work && <button className="chip" onClick={() => book({ dropoff: work })}><Briefcase size={16} /> Work</button>}
+        {recent.map((p) => (
+          <button key={p.name} className="chip" onClick={() => book({ dropoff: p })}><Clock size={16} /> {p.name}</button>
+        ))}
+      </div>
+
+      <div className="vehicle-strip" role="list" aria-label="Ride types">
+        {Object.values(snap.vehicles).map((v) => (
+          <button key={v.id} role="listitem" className="vs-item" onClick={() => book({ vehicle: v.id })}>
+            <VehicleIcon type={v.id} size={44} />
+            <span>{v.id === 'premium' ? 'Premium' : v.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {tip && <button className="tip" onClick={() => goTab(tip.go)}>{tip.icon}<span className="grow">{tip.text}</span><ChevronRight size={16} /></button>}
+
       <Sheet open={waitlist} onClose={() => setWaitlist(false)} title="Not in the beta zone yet">
         <WaitlistCard zone={snap.zone} device={device} signedIn maskedPhone={me.phone} as={me.id} />
       </Sheet>
-      {booking && !locked && <BookingSheet initial={{ pickup: booking.pickup ?? origin, dropoff: booking.dropoff ?? null }} onClose={() => setBooking(null)} />}
-    </>
+      {booking && !locked && <BookingSheet initial={{ pickup: booking.pickup ?? origin, dropoff: booking.dropoff ?? null, vehicle: booking.vehicle }} onClose={() => setBooking(null)} />}
+    </div>
   );
 }
 
@@ -95,7 +97,8 @@ function BookingSheet({ initial, onClose }) {
   const [from, setFrom] = useState(initial.pickup);
   const [to, setTo] = useState(initial.dropoff);
   const [picking, setPicking] = useState(initial.dropoff ? null : 'dropoff');
-  const [vehicle, setVehicle] = useState('car');
+  const [vehicle, setVehicle] = useState(initial.vehicle ?? 'car');
+  const [extras, setExtras] = useState(false);
   const [fare, setFare] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,56 +144,61 @@ function BookingSheet({ initial, onClose }) {
 
   return (
     <Sheet open onClose={onClose} title="Your ride">
-      <div className="card tight route-card">
-        <span className="route-dot from" />
-        <button className="place-btn" onClick={() => setPicking('pickup')}><div className="lbl">Pickup</div><div className="val ellipsis">{from?.name}</div></button>
-        <span className="route-line" /><span />
-        <span className="route-dot to" />
-        <button className="place-btn" onClick={() => setPicking('dropoff')}><div className="lbl">Drop-off</div><div className="val ellipsis">{to?.name ?? 'Choose drop-off'}</div></button>
-      </div>
-      {tooClose && <p className="small mt" style={{ color: 'var(--danger)' }}>Pickup and drop-off are too close. Change one of them.</p>}
-      {km > 0 && <MapView height={170} className="mt" points={[{ at: from, kind: 'pickup' }, { at: to, kind: 'dropoff' }]} route={{ from, to, coords: route?.coords }} interactive={false} label="Route preview" />}
-
-      <div className="stack-sm mt">
-        {options.map((o) => (
-          <button key={o.id} className={cx('doc-tile', vehicle === o.id && 'done')} aria-pressed={vehicle === o.id} onClick={() => { setVehicle(o.id); setFare(null); }}>
-            <span className="v3d-tile"><VehicleIcon type={o.id} size={48} /></span>
-            <span className="grow">
-              <b>{o.label}</b> <span className="small muted">· {o.seats === 1 ? '1 passenger' : `up to ${o.seats}`}</span><br />
-              <span className="small muted">{o.blurb}</span><br />
-              <span className="small muted">{o.count ? `${o.count} nearby · ${o.eta} min away` : 'No drivers nearby right now'}</span>
-            </span>
-            <span className="strong num">{km ? money(o.suggested) : ''}</span>
-          </button>
-        ))}
-      </div>
-
-      {km > 0 && (
-        <div className="card mt">
-          <div className="between"><h3>Offer your fare</h3><span className="small muted">{km} km · ~{tripMin} min{route?.source === 'osm' ? ' by road' : ''}</span></div>
-          <div className="fare">
-            <button className="round-btn" aria-label="Lower by 10" disabled={value - 10 < opt.min} onClick={() => setFare(value - 10)}><Minus /></button>
-            <div className="amount"><small>PKR</small>{value}</div>
-            <button className="round-btn" aria-label="Raise by 10" onClick={() => setFare(value + 10)}><Plus /></button>
-          </div>
-          <div className="meter" aria-hidden><i style={{ width: `${chance.w}%` }} /></div>
-          <div className="between mt"><span className={cx('badge', chance.tone)}>{chance.t}</span><span className="tiny muted">Suggested {money(opt.suggested)}</span></div>
-          <div className="chips mt">
-            {[1, 1.1, 1.2].map((f) => {
-              const v = Math.round((opt.suggested * f) / 10) * 10;
-              return <button key={f} className="chip" aria-pressed={value === v} onClick={() => setFare(v)}>{f === 1 ? 'Suggested' : `+${Math.round((f - 1) * 100)}%`} · {v}</button>;
-            })}
-          </div>
-          <PromoField fare={value} promo={promo} onChange={setPromo} />
-          <label className="field mt"><span>Note for your driver (optional)</span>
-            <input className="input" maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. I'm at gate 2, blue dupatta" />
-          </label>
-          <div className="between mt small"><span className="row" style={{ gap: 6 }}><Wallet size={16} /> {split ? `You pay ${money(split.riderPays)} cash` : 'Cash'}</span><span className="row muted" style={{ gap: 6 }}><Lock size={14} /> Fare locks when you choose a driver</span></div>
+      <div className="book">
+        <div className="card tight route-card">
+          <span className="route-dot from" />
+          <button className="place-btn" onClick={() => setPicking('pickup')}><div className="lbl">Pickup</div><div className="val ellipsis">{from?.name}</div></button>
+          <span className="route-line" /><span />
+          <span className="route-dot to" />
+          <button className="place-btn" onClick={() => setPicking('dropoff')}><div className="lbl">Drop-off</div><div className="val ellipsis">{to?.name ?? 'Choose drop-off'}</div></button>
         </div>
-      )}
-      <button className="btn accent mt" disabled={!km || busy || !opt.count} onClick={submit}>
-        {busy ? 'Sending…' : !opt.count && km ? `No ${opt.label.toLowerCase()}s nearby` : `Find a ${opt.label.toLowerCase()} · ${split ? `you pay ${money(split.riderPays)}` : money(value)}`}
-      </button>
+        {tooClose && <p className="small" style={{ color: 'var(--danger)' }}>Pickup and drop-off are too close. Change one of them.</p>}
+        {km > 0 && <MapView height={100} points={[{ at: from, kind: 'pickup' }, { at: to, kind: 'dropoff' }]} route={{ from, to, coords: route?.coords }} interactive={false} label="Route preview" />}
+
+        <div className="vgrid" role="radiogroup" aria-label="Ride type">
+          {options.map((o) => (
+            <button key={o.id} role="radio" aria-checked={vehicle === o.id} className={cx('vcell', !o.count && 'none')} onClick={() => { setVehicle(o.id); setFare(null); }}>
+              <VehicleIcon type={o.id} size={40} />
+              <span className="vname">{o.id === 'premium' ? 'Premium' : o.label}</span>
+              <span className="vprice num">{km ? o.suggested : '—'}</span>
+            </button>
+          ))}
+        </div>
+        <div className="tiny muted center">{opt.blurb} · {opt.seats === 1 ? '1 passenger' : `up to ${opt.seats}`} · {opt.count ? `${opt.count} nearby, ${opt.eta} min away` : 'none nearby right now'}</div>
+
+        {km > 0 && (
+          <div className="card tight">
+            <div className="between"><b>Your offer</b><span className="tiny muted">{km} km · ~{tripMin} min</span></div>
+            <div className="fare">
+              <button className="round-btn" aria-label="Lower by 10" disabled={value - 10 < opt.min} onClick={() => setFare(value - 10)}><Minus /></button>
+              <div className="amount"><small>PKR</small>{value}</div>
+              <button className="round-btn" aria-label="Raise by 10" onClick={() => setFare(value + 10)}><Plus /></button>
+            </div>
+            <div className="meter" aria-hidden><i style={{ width: `${chance.w}%` }} /></div>
+            <div className="between" style={{ marginTop: 8, gap: 6 }}>
+              <span className={cx('badge', chance.tone)}>{chance.t}</span>
+              <div className="row" style={{ gap: 6 }}>
+                {[1.1, 1.2].map((f) => {
+                  const v = Math.round((opt.suggested * f) / 10) * 10;
+                  return <button key={f} className="chip sm" aria-pressed={value === v} onClick={() => setFare(v)}>+{Math.round((f - 1) * 100)}%</button>;
+                })}
+              </div>
+            </div>
+            {extras ? (
+              <>
+                <PromoField fare={value} promo={promo} onChange={setPromo} />
+                <input className="input" style={{ marginTop: 8, minHeight: 44 }} maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for her, e.g. gate 2, blue dupatta" aria-label="Note for your driver" />
+              </>
+            ) : (
+              <button className="link-btn small" onClick={() => setExtras(true)}><Plus size={14} style={{ verticalAlign: -2 }} /> Note or promo code</button>
+            )}
+            <div className="between tiny muted" style={{ marginTop: 4 }}><span className="row" style={{ gap: 6 }}><Wallet size={14} /> {split ? `You pay ${money(split.riderPays)} cash` : 'Cash'}</span><span className="row" style={{ gap: 6 }}><Lock size={12} /> Fare locks when you choose</span></div>
+          </div>
+        )}
+        <button className="btn accent" disabled={!km || busy || !opt.count} onClick={submit}>
+          {busy ? 'Sending…' : !opt.count && km ? `No ${opt.label.toLowerCase()} drivers nearby` : `Find ${aVehicle(opt.id)} · ${split ? `you pay ${money(split.riderPays)}` : money(value)}`}
+        </button>
+      </div>
     </Sheet>
   );
 }

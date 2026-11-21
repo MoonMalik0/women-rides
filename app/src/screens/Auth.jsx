@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, CarFront, EyeOff, Lock, MessageSquareLock, ShieldCheck, Sparkles } from 'lucide-react';
+import { BadgeCheck, CarFront, EyeOff, Lock, MessageSquareLock, Sparkles } from 'lucide-react';
 import { api, apiBase, localStore, LIVE, openLegal } from '../api.js';
 import { useDeviceZone, WaitlistCard } from '../Zone.jsx';
-import { Mascot } from '../Mascot.jsx';
-import { Sheet, TopBar, Steps, useApp } from '../ui.jsx';
+import { ColourPicker, Sheet, TopBar, Steps, useApp } from '../ui.jsx';
+import { VehicleIcon } from '../vehicles.jsx';
 
 const DEMO_USERS = [
   { id: 'r1', name: 'Ayesha', what: 'Rider · verified · has a trusted contact' },
@@ -69,26 +69,34 @@ export function Welcome({ onSignedIn }) {
   if (step === 'hello') {
     return (
       <div className="welcome">
-        <div className="row" style={{ gap: 10 }}>
-          <span style={{ width: 34, height: 34, borderRadius: '50% 50% 50% 10px', background: '#ff6f61', display: 'grid', placeItems: 'center', fontWeight: 900 }}>N</span>
-          <b style={{ fontSize: 18 }}>Nisa</b><span className="tiny" style={{ opacity: 0.7 }}>rides by women, for women</span>
+        <div className="between">
+          <div className="row" style={{ gap: 8 }}>
+            <span className="logo-mark">N</span>
+            <b style={{ fontSize: 18, letterSpacing: '-0.02em' }}>Nisa</b>
+          </div>
+          <span className="tiny strong" style={{ opacity: 0.75 }}>Lahore</span>
         </div>
-        <div className="center" style={{ marginTop: 26 }}><Mascot pose="happy" size={150} /></div>
-        <h1 style={{ fontSize: 34, marginTop: 8 }}>Rides by women,<br />for women.</h1>
-        <p style={{ opacity: 0.85, marginTop: 8 }}>Offer your price, choose your driver, and travel the city with someone you can trust.</p>
-        <div className="promise">
-          <div><BadgeCheck size={22} /> Every rider and driver is ID-verified as a woman</div>
-          <div><EyeOff size={22} /> Your phone number is never shown to anyone</div>
-          <div><ShieldCheck size={22} /> SOS, trip sharing and route watch on every ride</div>
-          <div><Lock size={22} /> The price you agree is locked. No haggling at pickup</div>
+        <div className="welcome-art" aria-hidden>
+          {['scooty', 'car', 'bicycle', 'premium', 'bike'].map((v, i) => <VehicleIcon key={v} type={v} size={i === 1 ? 112 : 76} className={`wa-${i}`} />)}
+        </div>
+        <h1 className="welcome-title">Rides by women,<br />for women.</h1>
+        <p style={{ opacity: 0.8, marginTop: 8 }}>Every rider and every driver is ID-checked as a woman. Name your price, pick your driver.</p>
+        <div className="welcome-pills">
+          <span><BadgeCheck size={15} /> Women only</span>
+          <span><EyeOff size={15} /> Number hidden</span>
+          <span><Lock size={15} /> Fixed price</span>
+        </div>
+        <div className="welcome-colour">
+          <span className="tiny strong" style={{ opacity: 0.8 }}>Pick your colour</span>
+          <ColourPicker compact />
         </div>
         <div style={{ marginTop: 'auto' }} className="stack-sm">
-          <button className="btn white" onClick={() => { setRole('rider'); setStep('phone'); }}>I want to ride</button>
-          <button className="btn" style={{ background: 'rgb(255 255 255 / .14)', color: '#fff', boxShadow: 'inset 0 0 0 1.5px rgb(255 255 255 / .5)' }} onClick={() => { setRole('driver'); setStep('phone'); }}>
+          <button className="btn dark" onClick={() => { setRole('rider'); setStep('phone'); }}>I want to ride</button>
+          <button className="btn outline" onClick={() => { setRole('driver'); setStep('phone'); }}>
             <CarFront size={20} /> I want to drive and earn
           </button>
-          {zone?.polygon && <button className="link-btn" style={{ color: '#fff', opacity: 0.85 }} onClick={() => { setRole('rider'); setStep('zone'); }}>Not at {zone.short}? Join the waitlist</button>}
-          {!LIVE && <button className="link-btn" style={{ color: '#fff', opacity: 0.85 }} onClick={() => setDemo(true)}><Sparkles size={14} /> Open a demo account</button>}
+          {zone?.polygon && <button className="link-btn on-brand" onClick={() => { setRole('rider'); setStep('zone'); }}>Not at {zone.short}? Join the waitlist</button>}
+          {!LIVE && <button className="link-btn on-brand" onClick={() => setDemo(true)}><Sparkles size={14} /> Open a demo account</button>}
         </div>
         <Sheet open={demo} onClose={() => setDemo(false)} title="Demo accounts">
           <p className="muted small mb">Ready-made people for trying the prototype.</p>

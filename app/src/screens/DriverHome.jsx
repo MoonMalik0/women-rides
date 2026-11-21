@@ -1,97 +1,65 @@
 import { useState } from 'react';
-import { BadgeCheck, CheckCircle2, Clock, Gauge, MapPin, Moon, Percent, Plus, Power, Route, Star, StickyNote, Users, Wallet } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, ChevronRight, Clock, Gauge, MapPin, Menu, Moon, Percent, Plus, Power, Route, Star, StickyNote, Users, Wallet } from 'lucide-react';
 import { maxCounterFare } from '@core/offers.js';
 import { MapView } from '../MapView.jsx';
 import { LIVE } from '../api.js';
 import { currentPosition } from '../gps.jsx';
 import { Mascot } from '../Mascot.jsx';
 import { VehicleIcon, aVehicle } from '../vehicles.jsx';
-import { Avatar, Banner, EmptyState, Rating, SectionTitle, Segmented, Sheet, Tile, useApp } from '../ui.jsx';
-import { dayName, greeting, mmss, money, relDay, time, trips, useCountdown } from '../lib.js';
+import { Avatar, Banner, EmptyState, Rating, SectionTitle, Segmented, Sheet, Tile, useApp, useNav, PageTop } from '../ui.jsx';
+import { cx, dayName, greeting, mmss, money, relDay, time, trips, useCountdown } from '../lib.js';
 
 export function DriverHome({ goTab }) {
   const { snap, me, act } = useApp();
+  const nav = useNav();
   const d = snap.driver;
   const [setup, setSetup] = useState(false);
   const until = me.driver.prefs.onlineUntil;
+  const reqs = d.online ? d.requests : [];
   return (
-    <>
-      <header className="topbar">
-        <div className="grow">
-          <div className="tiny muted strong row" style={{ gap: 6 }}><VehicleIcon type={me.driver.vehicleType} size={22} /> {me.driver.colour} {me.driver.vehicle}{me.driver.plate && <> · <span className="plate" style={{ fontSize: 11, padding: '1px 6px' }}>{me.driver.plate}</span></>}</div>
-          <h1 style={{ fontSize: 26 }}>{greeting(snap.now)}, {me.name}</h1>
-        </div>
+    <div className="home">
+      <header className="home-top">
+        <button className="icon-btn" aria-label="Open menu" onClick={nav.openMenu}><Menu size={20} /></button>
+        <span className="home-brand"><span className="logo-mark sm">N</span> Nisa · Drive</span>
         <button className="icon-btn" aria-label="Account" onClick={() => goTab('account')}><Avatar name={me.name} id={me.id} /></button>
       </header>
-      <div className="page">
-        {me.wallet?.blocked && <div className="mb"><Banner tone="danger" icon={<Wallet size={18} />} title="Top up to take rides">{me.wallet.blocked} <button className="link-btn" onClick={() => goTab('earnings')}>Top up</button></Banner></div>}
-        {d.online ? (
-          <section className="hero">
-            <div className="hero-card ok">
-              <div className="glow" />
-              <div style={{ position: 'relative' }}>
-                <div className="eyebrow">You're online</div>
-                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{d.requests.length ? `${d.requests.length} request${d.requests.length > 1 ? 's' : ''} near you` : 'Looking for riders…'}</div>
-                <div style={{ marginTop: 8, fontSize: 14, opacity: 0.92 }}>{until ? `Going offline at ${time(until)}` : 'No end time set'} · within {me.driver.prefs.maxPickupKm} km</div>
-                <button className="btn white sm" style={{ marginTop: 14 }} onClick={() => act('driver/online', { online: false }, 'You are offline')}><Power size={16} /> Go offline</button>
-              </div>
-            </div>
-            <Mascot pose="happy" size={128} />
-          </section>
-        ) : (
-          <section className="hero">
-            <div className={`hero-card ${snap.night ? 'night' : ''}`}>
-              <div className="glow" />
-              <div style={{ position: 'relative' }}>
-                <div className="eyebrow">You're offline</div>
-                <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>Ready to earn?</div>
-                <div style={{ marginTop: 8, fontSize: 14, opacity: 0.92 }}>You choose which rides to take and when to stop.</div>
-                <button className="btn white sm" style={{ marginTop: 14 }} onClick={() => setSetup(true)}><Power size={16} /> Go online</button>
-              </div>
-            </div>
-            <Mascot pose={snap.night ? 'sleepy' : 'hero'} size={128} />
-          </section>
-        )}
-
-        <div className="bento">
-          <Tile tone={3} label="Today" value={money(d.earnings.todayCash)} sub={`${trips(d.earnings.todayTrips)} · cash`} icon={<Wallet size={18} />} onClick={() => goTab('earnings')} />
-          <Tile tone={1} label="Rating" value={me.rating == null ? 'New' : Number(me.rating).toFixed(1)} sub={`${trips(me.trips)}`} icon={<Star size={18} />} />
-        </div>
-
-        {(d.location || snap.zone?.polygon) && (
-          <div className="card tight mt" style={{ padding: 0, overflow: 'hidden' }}>
-            <MapView height={170} zone={snap.zone?.polygon} label={d.online ? 'You and the ride requests near you' : 'Where you can take rides'}
-              points={[
-                ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : []),
-                ...(d.online ? d.requests.slice(0, 8).map((r) => ({ at: r.pickup, kind: 'pickup', key: `req-${r.id}`, label: r.rider?.name })) : []),
-              ]} />
-            <div className="tiny muted" style={{ padding: '8px 14px 10px' }}>
-              {d.online ? (d.requests.length ? `${d.requests.length} pickup${d.requests.length > 1 ? 's' : ''} on the map · ` : '') : ''}
-              {snap.zone ? `Rides start and end inside ${snap.zone.short} (the shaded area)` : 'Your area'}
-            </div>
-          </div>
-        )}
-        {d.online && (
-          <>
-            <SectionTitle>Ride requests</SectionTitle>
-            {d.requests.length === 0
-              ? <div className="card"><EmptyState title="No requests right now">Stay online. We'll show a notification the moment a rider nearby asks for {aVehicle(me.driver.vehicleType)}.</EmptyState></div>
-              : <div className="stack">{d.requests.map((r) => <RequestCard key={r.id} r={r} />)}</div>}
-          </>
-        )}
-        {!d.online && (
-          <>
-            <SectionTitle>Before you start</SectionTitle>
-            <div className="list">
-              <div className="list-item"><span className="icon-bubble ok"><BadgeCheck size={18} /></span><span className="grow"><b>Every rider is ID-verified</b><br /><span className="small muted">Same CNIC and selfie check as you</span></span></div>
-              <div className="list-item"><span className="icon-bubble"><Users size={18} /></span><span className="grow"><b>Trusted contacts: {me.trustedContacts.length}</b><br /><span className="small muted">They get your SOS alerts</span></span></div>
-              <div className="list-item"><span className="icon-bubble warn"><Percent size={18} /></span><span className="grow"><b>0% commission during the pilot</b><br /><span className="small muted">You keep every rupee</span></span></div>
-            </div>
-          </>
-        )}
+      <div className="home-hello">
+        <div className="tiny muted strong">{me.driver.colour} {me.driver.vehicle}{me.driver.plate ? ` · ${me.driver.plate}` : ''}</div>
+        <h1>{greeting(snap.now)},<br /><span className="hl">{me.name}</span></h1>
       </div>
+
+      {me.wallet?.blocked && <button className="tip danger" onClick={() => goTab('earnings')}><Wallet size={16} /><span className="grow">{me.wallet.blocked}</span><ChevronRight size={16} /></button>}
+
+      <section className={cx('status-card', d.online && 'on')}>
+        <div className="grow">
+          <div className="tiny strong" style={{ opacity: 0.75 }}>{d.online ? "You're online" : "You're offline"}</div>
+          <div className="status-title">{d.online ? (reqs.length ? `${reqs.length} request${reqs.length > 1 ? 's' : ''} near you` : 'Looking for riders…') : 'Ready to earn?'}</div>
+          <div className="tiny" style={{ opacity: 0.8 }}>{d.online ? `${until ? `Offline at ${time(until)}` : 'No end time'} · within ${me.driver.prefs.maxPickupKm} km` : 'You choose your rides and when to stop'}</div>
+          {d.online
+            ? <button className="btn sm on-card" onClick={() => act('driver/online', { online: false }, 'You are offline')}><Power size={16} /> Go offline</button>
+            : <button className="btn sm on-card" onClick={() => setSetup(true)}><Power size={16} /> Go online</button>}
+        </div>
+        <VehicleIcon type={me.driver.vehicleType} size={92} className="status-art" />
+      </section>
+
+      <div className="stat-row">
+        <button className="stat" onClick={() => goTab('earnings')}><span className="tiny muted strong">Today</span><b className="num">{money(d.earnings.todayCash)}</b><span className="tiny muted">{trips(d.earnings.todayTrips)}</span></button>
+        <div className="stat"><span className="tiny muted strong">Rating</span><b className="num">{me.rating == null ? 'New' : `★ ${Number(me.rating).toFixed(1)}`}</b><span className="tiny muted">{trips(me.trips)}</span></div>
+        <div className="stat"><span className="tiny muted strong">Commission</span><b className="num">0%</b><span className="tiny muted">pilot</span></div>
+      </div>
+
+      <div className="home-map">
+        <MapView height="100%" zone={snap.zone?.polygon} label={d.online ? 'You and the ride requests near you' : 'Where you can take rides'}
+          points={[
+            ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : []),
+            ...reqs.slice(0, 8).map((r) => ({ at: r.pickup, kind: 'pickup', key: `req-${r.id}`, label: r.rider?.name })),
+          ]} />
+        <span className="map-chip"><span className={cx('live-dot', !d.online && 'off')} /> {d.online ? (reqs.length ? `${reqs.length} pickup${reqs.length > 1 ? 's' : ''} on the map` : `Waiting for ${aVehicle(me.driver.vehicleType)} request`) : 'Riders are ID-verified women'}</span>
+      </div>
+
+      {reqs.length > 0 && <div className="req-dock">{reqs.map((r) => <RequestCard key={r.id} r={r} />)}</div>}
       <GoOnlineSheet open={setup} onClose={() => setSetup(false)} />
-    </>
+    </div>
   );
 }
 
@@ -166,7 +134,6 @@ function RequestCard({ r }) {
           {r.promo && <div><span className="badge ok" style={{ marginTop: 4 }} title="The rider's part is paid to you by Nisa">Launch ride · full fare to you</span></div>}
         </div>
       </div>
-      <MapView height={110} className="mt" points={[{ at: r.pickup, kind: 'pickup' }, { at: r.dropoff, kind: 'dropoff' }]} route={{ from: r.pickup, to: r.dropoff, coords: r.path }} interactive={false} label="Request route" />
       <div className="route-card mt">
         <span className="route-dot from" /><div className="small"><b>{r.pickup.name}</b> <span className="muted">· {r.pickupKm} km away ({r.etaMin} min)</span></div>
         <span className="route-line" /><span />
@@ -281,7 +248,7 @@ export function Earnings() {
   const done = snap.history.filter((h) => h.status === 'completed');
   return (
     <>
-      <header className="topbar"><div className="title grow">Earnings</div></header>
+      <PageTop title="Earnings" />
       <div className="page">
         <section className="hero" style={{ marginTop: 26 }}>
           <div className="hero-card">

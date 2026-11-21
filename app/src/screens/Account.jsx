@@ -4,7 +4,7 @@ import { api, localStore, openLegal, setAdminToken } from '../api.js';
 import { pushAvailable, registerStaffPhone } from '../push.js';
 import { PlacePicker } from '../PlacePicker.jsx';
 import { VehicleIcon } from '../vehicles.jsx';
-import { Avatar, Confirm, ListItem, Rating, SectionTitle, Segmented, Sheet, useApp } from '../ui.jsx';
+import { Avatar, Confirm, ListItem, Rating, SectionTitle, Segmented, Sheet, useApp, PageTop, ColourPicker } from '../ui.jsx';
 import { applyTheme } from '../lib.js';
 
 export function Account() {
@@ -18,7 +18,7 @@ export function Account() {
 
   return (
     <>
-      <header className="topbar"><div className="title grow">Account</div></header>
+      <PageTop title="Account" />
       <div className="page">
         <div className="card row mt">
           <Avatar name={me.name} id={me.id} size="lg" verified />
@@ -56,8 +56,10 @@ export function Account() {
         <SectionTitle>App</SectionTitle>
         <div className="list">
           <div className="list-item" style={{ display: 'block' }}>
-            <div className="row mb"><Palette size={18} color="var(--brand)" /><b>Appearance</b></div>
+            <div className="row mb"><Palette size={18} color="var(--brand-text)" /><b>Appearance</b></div>
             <Segmented label="Appearance" value={theme} onChange={changeTheme} options={[{ value: 'system', label: 'Phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+            <div className='tiny strong muted' style={{ margin: '12px 0 8px' }}>Your colour</div>
+            <ColourPicker />
           </div>
           <ListItem icon={<Languages size={18} />} title="Language" sub="English · Urdu is planned for launch" />
         </div>

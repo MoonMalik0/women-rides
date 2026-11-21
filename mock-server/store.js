@@ -291,6 +291,22 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     });
   }
 
+  /** One account, two modes: switch between riding and driving (not mid-trip or while online). */
+  function switchRole(userId, role) {
+    return mutate(() => {
+      if (!['rider', 'driver'].includes(role)) err('bad_role', 'Choose rider or driver');
+      const u = user(userId);
+      if (u.role === role) return { role };
+      if (activeTripOf(userId)) err('on_trip', 'Finish your trip first');
+      if (openRequestOf(userId)) err('already_requesting', 'Cancel your ride request first');
+      if (online.has(userId)) err('online', 'Go offline before you switch to riding');
+      u.role = role;
+      if (role === 'driver' && !u.driver) u.driver = { documentsStatus: 'none', prefs: prefs() };
+      if (role === 'driver' && !u.start) u.start = { lat: 31.509, lng: 74.342 };
+      return { role };
+    });
+  }
+
   // ----------------------------------------------- women-only verification
   // The real app opens the provider's secure CNIC + liveness screen. The provider
   // then calls OUR server with the result. Here a fake provider answers after 3 s.
@@ -1808,7 +1824,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     live, setApproach, makeReviewers, registerPush, registerStaffPush, takePush, forgetPushTokens, staffPhones: () => (settings.staffTokens ?? []).length, requestDeletion, clientError, takeChanges, markAll, loadParts, takeHints, ridersWith, searchUsers, onlineDrivers: () => [...online.keys()],
     pinStatus, pinSignIn, notePhoto, hasPhoto, requestTopup, smsReceipt, relayPing: () => mutate(() => { relaySeenAt = now(); mark('m:core'); return { ok: true }; }), whoIs, signOut, resetPin, reportLocation, isBusy, exportState, importState,
     reset, tick, snapshot, trackView, adminState, adminAction,
-    startPhone, verifyCode, setProfile, startVerification, providerResult, applyDriver,
+    startPhone, verifyCode, setProfile, switchRole, startVerification, providerResult, applyDriver,
     updateSettings, addContact, removeContact, block, deleteAccount,
     requestRide, raise, cancel, choose, offerDriver, share, setOnline, offer, withdraw,
     tripAction, rate, sendMessage, answerSafetyCheck, sos, report,
