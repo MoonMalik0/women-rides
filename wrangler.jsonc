@@ -17,5 +17,7 @@
   },
   // Free plan: Durable Objects must use the SQLite storage backend.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Sign-up code by SMS (only used while the helper phone is sending; otherwise the desk checks the number).
+  "vars": { "PHONE_CHECK": "sms" }
 }
