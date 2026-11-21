@@ -1,18 +1,56 @@
 // Pilot: a Captain's phone tells the server where she is while she's online.
 // (The PC prototype simulates driving instead.) The app must stay open: Android pauses
 // the app's location when it is in the background.
-import { useEffect, useRef } from 'react';
-import { sendLocation } from './api.js';
+import { useEffect, useRef, useState } from 'react';
+import { MapPin } from 'lucide-react';
+import { sendLocation, localStore } from './api.js';
+import { Sheet } from './ui.jsx';
+
+// ---------------------------------------------------------------- location notice
+// Before Android asks "Allow Nisa to use location?", we say in plain words why (Google Play
+// "prominent disclosure"). Shown once per phone; she can say "Not now" and type addresses instead.
+const NOTICE_KEY = 'wr.locNotice';
+let waiting = [];
+export function locationNotice() {
+  if (localStore.get(NOTICE_KEY) === 'yes' || typeof window === 'undefined') return Promise.resolve(true);
+  return new Promise((resolve) => { waiting.push(resolve); window.dispatchEvent(new Event('wr:loc-notice')); });
+}
+export function LocationNotice() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('wr:loc-notice', show);
+    return () => window.removeEventListener('wr:loc-notice', show);
+  }, []);
+  const answer = (ok) => {
+    if (ok) localStore.set(NOTICE_KEY, 'yes');
+    setOpen(false);
+    const w = waiting; waiting = [];
+    w.forEach((r) => r(ok));
+  };
+  return (
+    <Sheet open={open} onClose={() => answer(false)} title="Nisa uses your location"
+      footer={<div className="stack-sm"><button className="btn" onClick={() => answer(true)}>Continue</button><button className="btn quiet" onClick={() => answer(false)}>Not now</button></div>}>
+      <div className="stack-sm">
+        <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}><span className="icon-bubble"><MapPin size={20} /></span>
+          <p className="muted" style={{ margin: 0 }}>We use your phone's location to <b>find your pickup point</b>, to <b>show drivers where you are</b> during a ride, and to <b>send your position with an SOS</b>.</p></div>
+        <p className="small muted" style={{ margin: 0 }}>Drivers: while you are online, your location is shared so riders nearby can find you and see you coming. Location is only used while the app is open, never in the background, and never sold or used for ads.</p>
+        <p className="tiny muted" style={{ margin: 0 }}>Next, your phone asks for permission. You can change it any time in your phone's settings.</p>
+      </div>
+    </Sheet>
+  );
+}
+const askFirst = (run) => locationNotice().then((ok) => (ok ? run() : Promise.reject(new Error('Location is off. You can type an address or choose on the map instead.'))));
 
 export function currentPosition() {
-  return new Promise((resolve, reject) => {
+  return askFirst(() => new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('Location is not available on this phone.'));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
       (e) => reject(new Error(e.code === 1 ? 'Allow location for Nisa so riders can find you.' : 'Could not find your location. Try again outside or near a window.')),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
     );
-  });
+  }));
 }
 
 const MIN_GAP_MS = 8000; // at most one update every 8 s

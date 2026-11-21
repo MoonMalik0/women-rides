@@ -4,10 +4,14 @@
 //     Fair use only; for launch we self-host OSRM or pay a provider (see PLAN.md).
 //   - Address search + "what's at this pin": Photon (photon.komoot.io), OpenStreetMap data.
 // Only map coordinates and search words are sent, never anything about the user.
+//
+// For launch, point these at our own or a paid server without changing code (Worker vars):
+//   ROUTER_URL    an OSRM-compatible ".../route/v1/driving" address (tried first; the public ones stay as backup)
+//   GEOCODER_URL  a Photon-compatible address (for example a self-hosted Photon)
 import { SERVICE_AREA, inServiceArea } from '../core/places.js';
 import { roadKm } from '../core/geo.js';
 
-const UA = { 'user-agent': 'NisaPrototype/0.1 (local test)' };
+const UA = { 'user-agent': 'Nisa/1.0 (ride app for women, Lahore)' };
 const cache = new Map();
 const CACHE_MAX = 500;
 
@@ -40,10 +44,20 @@ async function getJson(url, ms = 5000) {
   }
 }
 
-const ROUTERS = [
+const PUBLIC_ROUTERS = [
   'https://routing.openstreetmap.de/routed-car/route/v1/driving',
   'https://router.project-osrm.org/route/v1/driving',
 ];
+let ROUTERS = PUBLIC_ROUTERS;
+let GEOCODER = 'https://photon.komoot.io';
+/** Own or paid map servers (see the top of this file). Empty values keep the public ones. */
+export function configure({ router, geocoder } = {}) {
+  const clean = (u) => (u && /^https?:\/\//.test(u) ? String(u).replace(/\/$/, '') : null);
+  ROUTERS = clean(router) ? [clean(router), ...PUBLIC_ROUTERS] : PUBLIC_ROUTERS;
+  GEOCODER = clean(geocoder) ?? 'https://photon.komoot.io';
+  cache.clear();
+}
+export const mapServers = () => ({ routers: [...ROUTERS], geocoder: GEOCODER });
 
 /** Road route between two {lat,lng}: { km, min, coords:[[lng,lat],...] } or null (caller falls back). */
 export async function route(a, b) {
@@ -91,7 +105,7 @@ export async function search(q, near) {
   const a = SERVICE_AREA;
   const lat = near?.lat ?? (a.minLat + a.maxLat) / 2, lng = near?.lng ?? (a.minLng + a.maxLng) / 2;
   return cached(`s:${text.toLowerCase()}`, async () => {
-    const j = await getJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${lat}&lon=${lng}&limit=10&lang=en&bbox=${a.minLng},${a.minLat},${a.maxLng},${a.maxLat}`);
+    const j = await getJson(`${GEOCODER}/api/?q=${encodeURIComponent(text)}&lat=${lat}&lon=${lng}&limit=10&lang=en&bbox=${a.minLng},${a.minLat},${a.maxLng},${a.maxLat}`);
     if (!j) return null;
     const seen = new Set();
     return (j.features || []).map(toPlace).filter((p) => p && inServiceArea(p) && !seen.has(p.name + p.area) && seen.add(p.name + p.area)).slice(0, 8);
@@ -102,7 +116,7 @@ export async function search(q, near) {
 export async function reverse(lat, lng) {
   const key = `v:${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
   const found = await cached(key, async () => {
-    const j = await getJson(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`);
+    const j = await getJson(`${GEOCODER}/reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`);
     return j?.features?.[0] ? toPlace(j.features[0]) : null;
   });
   return { name: found?.name ?? 'Pinned location', area: found?.area ?? '', lat: Number(lat), lng: Number(lng) };

@@ -13,7 +13,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/** Keeps a small queue of EasyPaisa SMS and sends them to the Nisa server. */
+/** Forwards EasyPaisa SMS to the Nisa server, and sends the SMS the server asks for. */
 final class Relay {
     private static final String PREFS = "relay";
 
@@ -83,6 +83,58 @@ final class Relay {
             setStatus(c, s);
             return s;
         }
+    }
+
+    /** Asks the server for SMS to send (trusted contacts, SOS, sign-up codes), sends them, reports back. */
+    static synchronized int sendOutbox(Context c) {
+        try {
+            String[] res = request("/api/relay/outbox", "{}");
+            if (!"200".equals(res[0])) { setStatus(c, "Server answered " + res[0] + " (" + now() + ")"); return 0; }
+            JSONArray list = new JSONObject(res[1]).optJSONArray("messages");
+            if (list == null || list.length() == 0) return 0;
+            android.telephony.SmsManager sm = android.os.Build.VERSION.SDK_INT >= 31
+                ? c.getSystemService(android.telephony.SmsManager.class)
+                : android.telephony.SmsManager.getDefault();
+            JSONArray done = new JSONArray();
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject m = list.getJSONObject(i);
+                String to = m.optString("phone"), text = m.optString("text");
+                if (to.isEmpty() || text.isEmpty()) { done.put(m.optString("id")); continue; }
+                try {
+                    java.util.ArrayList<String> parts = sm.divideMessage(text);
+                    sm.sendMultipartTextMessage(to, null, parts, null, null);
+                    done.put(m.optString("id"));
+                } catch (Exception e) { /* tried again next round */ }
+            }
+            if (done.length() > 0) {
+                JSONObject body = new JSONObject();
+                body.put("ids", done);
+                request("/api/relay/sent", body.toString());
+                setStatus(c, "Sent " + done.length() + " SMS at " + now());
+            }
+            return done.length();
+        } catch (Exception e) {
+            setStatus(c, "Could not check for SMS to send (" + now() + ")");
+            return 0;
+        }
+    }
+
+    private static String[] request(String path, String json) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(BuildConfig.SERVER + path).openConnection();
+        h.setRequestMethod("POST");
+        h.setConnectTimeout(15000);
+        h.setReadTimeout(15000);
+        h.setDoOutput(true);
+        h.setRequestProperty("content-type", "application/json");
+        h.setRequestProperty("x-relay-key", BuildConfig.RELAY_KEY);
+        try (OutputStream o = h.getOutputStream()) { o.write(json.getBytes(StandardCharsets.UTF_8)); }
+        int code = h.getResponseCode();
+        StringBuilder sb = new StringBuilder();
+        try (InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream()) {
+            if (in != null) { byte[] buf = new byte[4096]; int n; while ((n = in.read(buf)) != -1) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8)); }
+        }
+        h.disconnect();
+        return new String[]{String.valueOf(code), sb.toString()};
     }
 
     private static int post(String path, String json) throws Exception {

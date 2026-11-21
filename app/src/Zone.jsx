@@ -5,19 +5,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, LocateFixed, MapPin, Share2, Sparkles, Users } from 'lucide-react';
 import { insideZone } from '@core/zone.js';
 import { api } from './api.js';
+import { locationNotice } from './gps.jsx';
 import { Mascot } from './Mascot.jsx';
 
 const SECTORS = ['Johar Town', 'Gulberg', 'DHA', 'Model Town', 'Bahria Town', 'Wapda Town', 'Township', 'Iqbal Town'];
 
 function locate() {
-  return new Promise((resolve, reject) => {
+  return locationNotice().then((ok) => (!ok ? Promise.reject(new Error('denied')) : new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('unavailable'));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
       (e) => reject(new Error(e.code === 1 ? 'denied' : 'failed')),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
-  });
+  })));
 }
 
 /**

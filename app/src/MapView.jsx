@@ -9,8 +9,9 @@ import { SchematicMap } from './SchematicMap.jsx';
 import { iconUrl } from './vehicles.jsx';
 
 const STYLES = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
+  // For launch these can point at our own map files (for example on Cloudflare R2): set VITE_MAP_STYLE_LIGHT / _DARK when building.
+  light: import.meta.env.VITE_MAP_STYLE_LIGHT || 'https://tiles.openfreemap.org/styles/positron',
+  dark: import.meta.env.VITE_MAP_STYLE_DARK || 'https://tiles.openfreemap.org/styles/dark',
 };
 const LAHORE = [74.3436, 31.5204];
 // Bundled map worker (keeps the map working inside the Android app, no CDN needed).

@@ -12,6 +12,8 @@
 // without waking the server; and map lookups don't go through the Hub.
 //
 // Secrets (set with `wrangler secret put`, never in files): ADMIN_PASSWORD, PIN_PEPPER, RELAY_KEY.
+// Optional: DIDIT_API_KEY, DIDIT_WORKFLOW_ID, DIDIT_WEBHOOK_SECRET (automatic ID check, see mock-server/kyc.js).
+// Optional vars: PHONE_CHECK=sms (sign-up code by SMS through the helper phone), SITE_URL (address used in SMS links).
 import { DurableObject } from 'cloudflare:workers';
 import { createStore } from '../mock-server/store.js';
 import { createApi, bearer } from '../mock-server/routes.js';
@@ -19,6 +21,7 @@ import * as maps from '../mock-server/maps.js';
 import { LAUNCH_ZONE } from '../core/zone.js';
 import { cleanPlace } from '../core/places.js';
 import { sendPush } from './fcm.js';
+import { createDidit } from '../mock-server/kyc.js';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -43,9 +46,17 @@ async function mapsRoute(url) {
   return undefined;
 }
 
+let mapsSet = false;
+function configureMaps(env) {
+  if (mapsSet) return;
+  mapsSet = true;
+  maps.configure({ router: env.ROUTER_URL, geocoder: env.GEOCODER_URL });
+}
+
 export default {
   async fetch(request, env) {
     if (env.MAPS_OFFLINE === '1') maps.setOffline(true);
+    configureMaps(env);
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -82,6 +93,7 @@ export class Hub extends DurableObject {
     // Phones send "ping" every 30 s; answered without waking the server (not billed as a request).
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}')); } catch { /* older runtime */ }
     if (env.MAPS_OFFLINE === '1') maps.setOffline(true); // local load tests only
+    configureMaps(env);
     ctx.blockConcurrencyWhile(async () => {
       this.store = createStore({
         live: true,
@@ -93,7 +105,9 @@ export class Hub extends DurableObject {
       // ID and document photos: kept in this object's own storage, deleted once staff decide.
       const st = ctx.storage;
       const photos = { put: (k, v) => st.put(k, v), get: async (k) => (await st.get(k)) ?? null, del: (keys) => st.delete(keys) };
-      this.api = createApi({ store: this.store, maps, live: true, adminPassword: env.ADMIN_PASSWORD ?? '', pinPepper: env.PIN_PEPPER ?? '', relayKey: env.RELAY_KEY ?? '', photos });
+      this.api = createApi({ store: this.store, maps, live: true, adminPassword: env.ADMIN_PASSWORD ?? '', pinPepper: env.PIN_PEPPER ?? '', relayKey: env.RELAY_KEY ?? '', photos,
+        kyc: createDidit({ apiKey: env.DIDIT_API_KEY, workflowId: env.DIDIT_WORKFLOW_ID, webhookSecret: env.DIDIT_WEBHOOK_SECRET }),
+        phoneCodes: env.PHONE_CHECK === 'sms', siteUrl: env.SITE_URL ?? '' });
       this.store.subscribe(() => this.pushSoon());
       this.loop();
     });
@@ -290,13 +304,16 @@ export class Hub extends DurableObject {
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     let body = {};
+    let text = '';
     if (request.method === 'POST') {
-      const text = await request.text();
-      const limit = url.pathname.startsWith('/api/uploads/') ? 1_000_000 : 20_000;
+      text = await request.text();
+      const limit = url.pathname.startsWith('/api/uploads/') ? 1_000_000 : url.pathname === '/api/kyc/didit' ? 300_000 : 20_000;
       if (text.length > limit) return json(413, { error: 'too_large', message: 'That is too large. Please try again.' });
       try { body = text ? JSON.parse(text) : {}; } catch { return json(400, { error: 'bad_json', message: 'Invalid JSON' }); }
     }
-    const out = await this.api.handle({ method: request.method, pathname: url.pathname, query: url.searchParams, body, token: bearer(request.headers.get('authorization')), relayKey: request.headers.get('x-relay-key'), ip: request.headers.get('cf-connecting-ip') });
+    const out = await this.api.handle({ method: request.method, pathname: url.pathname, query: url.searchParams, body, token: bearer(request.headers.get('authorization')), relayKey: request.headers.get('x-relay-key'), ip: request.headers.get('cf-connecting-ip'),
+      origin: url.origin, raw: url.pathname === '/api/kyc/didit' ? text : undefined,
+      headers: { signature: request.headers.get('x-signature'), signatureV2: request.headers.get('x-signature-v2'), timestamp: request.headers.get('x-timestamp') } });
     // Money, sign-in, ID checks and staff actions are saved at once. Ride steps (request, offer,
     // arrive...) are saved together every 1.5 s, so a record changed twice is written once.
     if (request.method === 'POST' && !RIDE_STEPS.test(url.pathname)) await this.save();

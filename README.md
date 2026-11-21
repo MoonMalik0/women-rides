@@ -12,7 +12,7 @@ Nisa is a women-only ride app (earlier working name: "Women Rides"). The rider o
 3. **Safety console ↗** opens the safety team's page. **New sign-up ↗** opens a fresh phone for signing up (the SMS code is shown on screen: 123456).
 4. **Reset demo** starts again from scratch.
 
-To run the automatic tests: double-click **`run-tests.cmd`** (81 tests).
+To run the automatic tests: double-click **`run-tests.cmd`** (95 tests).
 
 The maps are **real** (OpenStreetMap, free, no account). You can search any address in Lahore, use your current location, or drop a pin on the map. Fares use the real road distance, and cars drive along real roads. This needs internet.
 
@@ -42,8 +42,8 @@ The test app talks to your PC's address on the Wi-Fi. If your PC's address chang
 
 ## What is NOT done yet (on purpose)
 
-- No real SMS, ID check, push notifications or payments. Each needs an account with a provider, and I'll ask you first (see PLAN.md section 12).
-- The Android app is a **test build** (debug APK, plain http to your PC). The Play version needs the real backend (https), a signing key, an app icon and the final name.
+- The PC prototype fakes SMS, the ID check and payments. The Cloudflare pilot does them for real (see "Launch services" below).
+- In-app card payments: cash and EasyPaisa top-ups only.
 - English only for now. Urdu is planned before launch.
 - The pilot server runs on Cloudflare (see below). Secrets live only in the git-ignored `.secrets/` folder and `.dev.vars`; never commit them.
 
@@ -91,6 +91,16 @@ Commands:
 - `npm run cloud:dev`: run the pilot server locally at http://127.0.0.1:8791
 - `npm run cloud:deploy`: build and deploy (needs a Cloudflare login)
 - `node scripts/build-apk.mjs https://<worker-address>`: builds `release/nisa-pilot.apk`
+
+### Launch services (22 Nov 2026)
+
+- **Real SMS from the helper phone:** trusted-contact trip links, SOS and route-watch alerts, and sign-up codes are sent from the founder's own SIM by the helper app (`sms-relay/`, built with `node scripts/build-relay.mjs https://<pilot>` into `.secrets/`). On that phone: allow SMS, then tap **Start sending Nisa SMS**. It checks every 15 s and starts again after a restart. Staff see masked numbers and never see sign-up codes.
+- **Sign-up code by SMS:** set the Worker var `PHONE_CHECK=sms`. New numbers then need the SMS code before choosing a PIN, but **only while the helper phone is on**. If that phone is off for 5 minutes, sign-up falls back to checking the number at the desk, so nobody gets stuck.
+- **Automatic ID check (Didit):** set the secrets `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET`. In Didit's console, point the webhook at `https://<pilot>/api/kyc/didit`. She is approved only if Didit approves, the card says **F**, and the card number matches the CNIC number she typed. Otherwise the in-person check by staff stays, and she can always choose "send photos" instead. Without the secrets, nothing changes.
+- **Own map servers:** Worker vars `ROUTER_URL` (OSRM) and `GEOCODER_URL` (Photon). For map tiles, set the build vars `VITE_MAP_STYLE_LIGHT` / `VITE_MAP_STYLE_DARK`. The public free servers stay as backup.
+- **Location notice:** the app explains why it needs location before Android asks (Google Play rule).
+- **Play bundle:** `node scripts/build-release.mjs https://<pilot>` gives `release/nisa-<version>.aab`, signed with the upload key in `.secrets/`. No JDK 21? It uses Android Studio's Java with a newer cached Gradle automatically (`scripts/java-env.mjs`).
+- **Play answers** (Data safety, permissions, reviewer login): `research/PLAY-SUBMISSION.md`.
 
 ### Staying inside the free plan (Nov 2026)
 

@@ -191,7 +191,61 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     u.notifications.push({ id: nextId('n'), text, kind, at: now() });
     if (u.notifications.length > 30) u.notifications.shift();
   };
-  const sms = (to, text) => { mark('m:outbox'); outbox.push({ id: nextId('sms'), to: to.name, phone: maskPhone(to.phone), text, at: now() }); if (outbox.length > 300) outbox.shift(); };
+  // Live: the full number and text wait here until the founder's helper phone sends them (relayOutbox).
+  // secret: a sign-up code, never shown to staff.
+  const sms = (to, text, { secret = false } = {}) => {
+    mark('m:outbox');
+    outbox.push({ id: nextId('sms'), to: to.name, phone: maskPhone(to.phone), text: secret ? 'Sign-up code (hidden)' : text, at: now(),
+      ...(live ? { raw: to.phone, rawText: text, sent: false } : {}) });
+    if (outbox.length > 300) outbox.shift();
+  };
+  let features = { autoId: false, phoneCodes: false };
+  const signupCodes = new Map(); // phone -> { code, exp, tries, sentAt[] } (memory only: codes last 10 minutes)
+  let relayPolledAt = 0; // memory only, so polling costs no storage writes
+  const SMS_MAX_AGE_MS = 30 * 60_000;
+  const relayAlive = () => now() - Math.max(relayPolledAt, relaySeenAt ?? 0) < 5 * 60_000;
+
+  /** The helper phone asks what to send. */
+  function relayOutbox() {
+    relayPolledAt = now();
+    const t = now();
+    return { messages: outbox.filter((m) => m.raw && !m.sent && t - m.at < SMS_MAX_AGE_MS).slice(0, 10).map((m) => ({ id: m.id, phone: m.raw, text: m.rawText })) };
+  }
+  function relaySent(ids) {
+    return mutate(() => {
+      relayPolledAt = now();
+      const set = new Set((Array.isArray(ids) ? ids : []).map(String));
+      let n = 0;
+      for (const m of outbox) if (set.has(m.id) && !m.sent) { m.sent = true; m.sentAt = now(); delete m.raw; delete m.rawText; n++; }
+      if (n) mark('m:outbox');
+      return { marked: n };
+    });
+  }
+
+  /** Live sign-up: a 6-digit code by SMS proves the number is hers (only while the helper phone is on). */
+  function needsPhoneCode() { return live && features.phoneCodes && relayAlive(); }
+  function sendSignupCode(phone) {
+    const p = normalizePhone(phone);
+    const t = now();
+    const prev = signupCodes.get(p);
+    const recent = (prev?.sentAt ?? []).filter((x) => t - x < 3_600_000);
+    if (recent.length && t - recent[recent.length - 1] < 45_000) return { sent: true, again: false };
+    if (recent.length >= 5) err('too_many_codes', 'Too many codes for this number. Try again in an hour.');
+    const b = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(b);
+    const code = String(b[0] % 1_000_000).padStart(6, '0');
+    signupCodes.set(p, { code, exp: t + 10 * 60_000, tries: 0, sentAt: [...recent, t] });
+    mutate(() => sms({ name: 'Sign-up', phone: p }, `Your Nisa code is ${code}. It works for 10 minutes. Never share it, not even with Nisa staff.`, { secret: true }));
+    return { sent: true, again: true };
+  }
+  function checkSignupCode(phone, code) {
+    const p = normalizePhone(phone);
+    const c = signupCodes.get(p);
+    if (!c || c.exp < now()) err('code_expired', 'That code has expired. Go back and ask for a new one.');
+    if (c.tries >= 5) err('code_expired', 'Too many wrong codes. Go back and ask for a new one.');
+    if (String(code ?? '').trim() !== c.code) { c.tries++; err('wrong_code', 'That code is not right. Check the SMS and try again.'); }
+    signupCodes.delete(p);
+  }
 
   function sweep() {
     const t = now();
@@ -310,19 +364,21 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
   // ----------------------------------------------- women-only verification
   // The real app opens the provider's secure CNIC + liveness screen. The provider
   // then calls OUR server with the result. Here a fake provider answers after 3 s.
-  function startVerification(userId, cnic = null) {
+  function startVerification(userId, cnic = null, auto = null) {
     return mutate(() => {
       const u = user(userId);
       if (u.verification.status === 'approved') return u.verification;
       if (live) {
         const missing = VERIFY_PHOTOS.filter((k) => !u.photos?.[k]);
-        if (missing.length) err('missing_photos', 'Please add both sides of your CNIC and a selfie.');
+        if (missing.length && !auto) err('missing_photos', 'Please add both sides of your CNIC and a selfie.');
         if (!cnic?.hash) err('bad_cnic', 'Enter your 13-digit CNIC number.');
         const twin = [...users.values()].find((x) => x.id !== userId && x.cnic?.hash === cnic.hash && (!x.deleted || x.suspended?.banned));
         if (twin) err('cnic_used', 'This CNIC is already linked to another account. Please contact support.');
         u.cnic = { hash: cnic.hash, last4: cnic.last4, femaleDigit: cnic.femaleDigit };
       }
-      u.verification = { status: 'pending', provider: live ? 'in-person' : 'demo-kyc', ref: `KYC-${nextId('')}`, submittedAt: now() };
+      u.verification = auto
+        ? { status: 'pending', provider: 'didit', sessionId: auto.sessionId, url: auto.url, ref: `KYC-${nextId('')}`, submittedAt: now() }
+        : { status: 'pending', provider: live ? 'in-person' : 'demo-kyc', ref: `KYC-${nextId('')}`, submittedAt: now() };
       if (!live) schedule(() => providerResult(userId, { eligible: true }), 3000);
       return u.verification;
     });
@@ -334,6 +390,41 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     mutate(() => {
       u.verification = { ...u.verification, status: eligible ? 'approved' : 'rejected', eligible, checkedAt: now() };
       notify(userId, eligible ? 'You are verified. Welcome!' : 'We could not verify your eligibility.', eligible ? 'ok' : 'warn');
+    });
+  }
+
+  /** Checks the CNIC number before a Didit session is made (same rules as startVerification). */
+  function checkCnicFree(userId, hash) {
+    const u = user(userId);
+    if (u.verification.status === 'approved') err('bad_state', 'You are already verified');
+    if ([...users.values()].some((x) => x.id !== userId && x.cnic?.hash === hash && (!x.deleted || x.suspended?.banned))) err('cnic_used', 'This CNIC is already linked to another account. Please contact support.');
+  }
+
+  /** Didit's answer (from its signed webhook). idHash: hash of the number read from the card. */
+  function kycResult({ userId, sessionId, status, gender, idHash }) {
+    const u = users.get(userId);
+    if (!u || u.verification.provider !== 'didit' || u.verification.sessionId !== sessionId || u.verification.status !== 'pending') return { ignored: true };
+    return mutate(() => {
+      const v = u.verification;
+      const t = now();
+      if (status === 'approved') {
+        if (gender !== 'F') {
+          u.verification = { ...v, status: 'rejected', eligible: false, checkedAt: t, url: null };
+          notify(userId, 'We could not verify your eligibility.', 'warn');
+        } else if (idHash && u.cnic?.hash && idHash !== u.cnic.hash) {
+          u.verification = { ...v, provider: 'in-person', url: null, note: 'The CNIC number you typed is different from your card. Please visit the sign-up desk.' };
+        } else {
+          u.verification = { ...v, status: 'approved', eligible: true, checkedAt: t, url: null };
+          notify(userId, 'You are verified. Welcome!', 'ok');
+        }
+      } else if (status === 'in review') {
+        u.verification = { ...v, url: null, note: 'Our team is taking a second look. This screen changes by itself.' };
+      } else if (['declined', 'abandoned', 'expired'].includes(status)) {
+        u.verification = { status: 'none', note: status === 'declined'
+          ? 'The automatic check did not pass. Try again in good light, or visit the sign-up desk with your CNIC.'
+          : 'The check was not finished. Please start it again.' };
+      } else return { ignored: true };
+      return { status: u.verification.status };
     });
   }
 
@@ -1198,9 +1289,10 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     const base = {
       now: t,
       night: isNight(t),
+      features,
       me: {
         id: me.id, name: me.name, role: me.role, phone: maskPhone(me.phone), rating: me.rating, trips: me.trips,
-        verification: { status: me.verification.status, eligible: me.verification.eligible ?? null, checkedAt: me.verification.checkedAt ?? null, ref: me.verification.ref ?? null, note: me.verification.note ?? null },
+        verification: { status: me.verification.status, eligible: me.verification.eligible ?? null, checkedAt: me.verification.checkedAt ?? null, ref: me.verification.ref ?? null, note: me.verification.note ?? null, provider: me.verification.provider ?? null, url: me.verification.url ?? null },
         photos: Object.keys(me.photos ?? {}),
         driver: me.driver ? { documentsStatus: me.driver.documentsStatus, reviewNote: me.driver.reviewNote ?? null, vehicleType: me.driver.vehicleType, vehicle: me.driver.vehicle, colour: me.driver.colour, plate: me.driver.plate, prefs: me.driver.prefs,
           payoutNumber: maskPhone(me.driver.payoutNumber ?? me.phone), payoutIsPhone: !me.driver.payoutNumber } : null,
@@ -1327,7 +1419,8 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
       deletions: deletions.filter((d) => d.status === 'pending').map((d) => ({ ...d, phone: live ? d.phone : maskPhone(d.phone) })),
       errors: errors.slice().sort((a, b) => b.lastAt - a.lastAt).slice(0, 50),
       live,
-      outbox: outbox.slice(-25).reverse(),
+      outbox: outbox.slice(-25).reverse().map(({ raw, rawText, ...m }) => m),
+      relayOn: relayAlive(),
       demoBots: botsOn,
       zone: zoneView(),
       promo: promoSummary(),
@@ -1822,6 +1915,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
   reset();
   return {
     live, setApproach, makeReviewers, registerPush, registerStaffPush, takePush, forgetPushTokens, staffPhones: () => (settings.staffTokens ?? []).length, requestDeletion, clientError, takeChanges, markAll, loadParts, takeHints, ridersWith, searchUsers, onlineDrivers: () => [...online.keys()],
+    setFeatures: (f) => { features = { ...features, ...f }; }, relayOutbox, relaySent, needsPhoneCode, sendSignupCode, checkSignupCode, checkCnicFree, kycResult,
     pinStatus, pinSignIn, notePhoto, hasPhoto, requestTopup, smsReceipt, relayPing: () => mutate(() => { relaySeenAt = now(); mark('m:core'); return { ok: true }; }), whoIs, signOut, resetPin, reportLocation, isBusy, exportState, importState,
     reset, tick, snapshot, trackView, adminState, adminAction,
     startPhone, verifyCode, setProfile, switchRole, startVerification, providerResult, applyDriver,

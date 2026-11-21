@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
+import { findJava, gradleCommand } from './java-env.mjs';
 
 const root = join(import.meta.dirname, '..');
 const android = join(root, 'android');
@@ -27,16 +28,12 @@ const server = process.argv[2] ?? lanAddress();
 if (!server) throw new Error('No Wi-Fi address found. Pass one: node scripts/build-apk.mjs http://192.168.x.x:8787');
 console.log(`App will connect to: ${server}`);
 
-const winJdk = () => {
-  const base = 'C:/Program Files/Eclipse Adoptium';
-  const jdk = existsSync(base) ? readdirSync(base).find((d) => d.startsWith('jdk-21')) : undefined;
-  return jdk ? join(base, jdk) : undefined;
-};
+const java = findJava();
 const sdk = process.env.ANDROID_HOME ?? join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk');
 const pilot = server.startsWith('https://');
 // Phone notifications need the Firebase file (android/app/google-services.json).
 const push = pilot && existsSync(join(android, 'app', 'google-services.json')) ? '1' : '';
-const env = { ...process.env, JAVA_HOME: process.env.JAVA_HOME ?? winJdk(), ANDROID_HOME: sdk, VITE_API_BASE: server, VITE_LIVE: pilot ? '1' : '', VITE_PUSH: push };
+const env = { ...process.env, JAVA_HOME: java.home, ANDROID_HOME: sdk, VITE_API_BASE: server, VITE_LIVE: pilot ? '1' : '', VITE_PUSH: push };
 const run = (cmd, cwd = root) => execSync(cmd, { cwd, stdio: 'inherit', env });
 
 // 1. Build the screens with the server address baked in (own folder, so the browser build in dist/ is untouched).
@@ -58,7 +55,7 @@ writeFileSync(manPath, man);
 run('npx cap sync android');
 
 // 3. Build the APK with Gradle.
-run(process.platform === 'win32' ? `"${join(android, 'gradlew.bat')}" assembleDebug` : './gradlew assembleDebug', android);
+run(`${gradleCommand(android, java)} assembleDebug`, android);
 const out = join(root, 'release');
 mkdirSync(out, { recursive: true });
 const apk = pilot ? 'nisa-pilot.apk' : 'nisa-test.apk';

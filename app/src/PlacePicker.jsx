@@ -6,16 +6,17 @@ import { api } from './api.js';
 import { MapView } from './MapView.jsx';
 import { Sheet, useApp } from './ui.jsx';
 import { insideZone } from '@core/zone.js';
+import { locationNotice } from './gps.jsx';
 
 function currentPosition() {
-  return new Promise((resolve, reject) => {
+  return locationNotice().then((ok) => (!ok ? Promise.reject(new Error('Location is off. You can search or choose on the map instead.')) : new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('Location is not available on this device'));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
       (e) => reject(new Error(e.code === 1 ? 'Location permission was not given. You can search or choose on the map instead.' : 'Could not find your location. Try again outside or near a window.')),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
     );
-  });
+  })));
 }
 
 const inBox = (p, a) => p.lat >= a.minLat && p.lat <= a.maxLat && p.lng >= a.minLng && p.lng <= a.maxLng;

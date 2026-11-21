@@ -7,6 +7,7 @@
 import { RideError } from '../core/offers.js';
 import { cleanPlace } from '../core/places.js';
 import { PHOTO_KINDS, VERIFY_PHOTOS, DOC_PHOTOS } from './store.js';
+import { readDecision } from './kyc.js';
 
 const ADMIN_TTL_MS = 12 * 60 * 60_000; // staff sign in again every 12 hours
 const ADMIN_TRIES = 8;
@@ -52,7 +53,11 @@ export function readCnic(input) {
   return { digits: d, last4: d.slice(-4), femaleDigit: Number(d[12]) % 2 === 0 };
 }
 
-export function createApi({ store, maps, live = false, adminPassword = '', pinPepper = '', relayKey = '', photos = memoryPhotos() }) {
+// kyc: createDidit(...) or null (in-person check only). phoneCodes: send a sign-up code by SMS
+// through the helper phone. siteUrl: the public address, used in SMS links.
+export function createApi({ store, maps, live = false, adminPassword = '', pinPepper = '', relayKey = '', photos = memoryPhotos(), kyc = null, phoneCodes = false, siteUrl = '' }) {
+  if (store.setFeatures) store.setFeatures({ autoId: Boolean(live && kyc), phoneCodes: Boolean(live && phoneCodes && relayKey) });
+  const site = (c) => String(siteUrl || c.origin || '').replace(/\/$/, '');
   const adminSessions = new Map(); // token -> expiry (memory only: staff sign in again after a server restart)
   let adminFails = 0, adminLockedUntil = 0;
 
@@ -158,7 +163,10 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
       limit(c, 'auth', 60);
       if (!live) return store.startPhone(c.body.phone);
       const s = store.pinStatus(c.body.phone);
-      return { phone: s.phone, exists: s.exists, hasPin: s.hasPin, pin: true };
+      // A new PIN needs the SMS code first (only while the helper phone is on; otherwise the desk checks the number).
+      const code = !s.hasPin && store.needsPhoneCode?.();
+      if (code) store.sendSignupCode(s.phone);
+      return { phone: s.phone, exists: s.exists, hasPin: s.hasPin, pin: true, code: Boolean(code) };
     }),
     R('POST', 'auth/verify', (c) => {
       if (live) throw new RideError('use_pin', 'Please update the app.');
@@ -174,6 +182,7 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
         return store.pinSignIn({ phone: s.phone, hash, salt: s.salt });
       }
       const pin = checkNewPin(c.body.pin);
+      if (store.needsPhoneCode?.()) store.checkSignupCode(s.phone, c.body.code);
       const salt = randomHex(16);
       return store.pinSignIn({ phone: s.phone, hash: await hashPin(pin, salt), salt, role: c.body.role });
     }),
@@ -186,8 +195,34 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
       if (!live) return store.startVerification(me);
       const id = readCnic(c.body.cnic);
       const hash = await sha256(`${pinPepper}:cnic:${id.digits}`);
-      return store.startVerification(me, { hash, last4: id.last4, femaleDigit: id.femaleDigit });
+      const cnic = { hash, last4: id.last4, femaleDigit: id.femaleDigit };
+      if (kyc && c.body.method === 'auto') {
+        store.checkCnicFree(me, hash);
+        let session;
+        try { session = await kyc.createSession({ userId: me, callback: site(c) ? `${site(c)}/verified.html` : undefined }); }
+        catch { throw new RideError('kyc_unavailable', 'The automatic check is not working right now. Please send photos instead.'); }
+        return store.startVerification(me, cnic, session);
+      }
+      return store.startVerification(me, cnic);
     }),
+    // Didit calls this with the result. Trusted only if the signature matches our webhook secret.
+    R('POST', 'kyc/didit', async (c) => {
+      if (!kyc) throw new RideError('not_found', 'Not set up');
+      const body = await kyc.readWebhook(c.raw ?? '', c.headers ?? {});
+      if (!body) throw new RideError('admin_signed_out', 'Bad signature');
+      const d = readDecision(body);
+      if (!d.userId || !d.sessionId) return { ignored: true };
+      const idHash = d.idDigits ? await sha256(`${pinPepper}:cnic:${d.idDigits}`) : null;
+      return store.kycResult({ userId: d.userId, sessionId: d.sessionId, status: d.status, gender: d.gender, idHash });
+    }),
+    // The founder's helper phone collects SMS to send (trusted contacts, SOS, sign-up codes) and reports them sent.
+    R('POST', 'relay/outbox', (c) => {
+      relay(c);
+      const base = site(c);
+      const out = store.relayOutbox();
+      return { messages: out.messages.map((m) => ({ ...m, text: base ? m.text.replace(/(^|\s)\/track\//g, `$1${base}/track/`) : m.text })) };
+    }),
+    R('POST', 'relay/sent', (c) => { relay(c); return store.relaySent(c.body.ids); }),
     R('POST', `uploads/${id}`, async (c, [kind]) => {
       limit(c, 'up', 30);
       const me = who(c);

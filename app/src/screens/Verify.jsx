@@ -14,16 +14,36 @@ export function Verify() {
 
 /** Pilot: she sends CNIC photos, a selfie and her CNIC number; a staff member checks them by hand. */
 function DeskVerify() {
-  const { me, act, signOut, toast, reload } = useApp();
+  const { me, snap, act, signOut, toast, reload } = useApp();
   const v = me.verification;
   const [have, setHave] = useState(() => new Set(me.photos ?? []));
   const [cnic, setCnic] = useState('');
-  const [step, setStep] = useState(0); // 0 intro, 1 photos, 2 number
+  const auto = Boolean(snap.features?.autoId);
+  const [method, setMethod] = useState(auto ? 'auto' : 'desk');
+  const [step, setStep] = useState(0); // 0 intro, 1 photos (desk) / skipped (auto), 2 number
   const [busy, setBusy] = useState(false);
+  const openCheck = (url) => { if (url) window.open(url, '_blank', 'noopener'); };
   const got = (k) => { setHave((s) => new Set([...s, k])); };
   const cnicDigits = cnic.replace(/\D/g, '');
   const formatCnic = (d) => [d.slice(0, 5), d.slice(5, 12), d.slice(12, 13)].filter(Boolean).join('-');
 
+  if (v.status === 'pending' && v.provider === 'didit') {
+    return (
+      <div className="shell no-nav">
+        <TopBar title="Verification" right={<button className="icon-btn" aria-label="Sign out" onClick={signOut}><LogOut size={18} /></button>} />
+        <div className="page center stack" style={{ paddingTop: 16 }}>
+          <div className="pulse"><ScanFace size={40} /></div>
+          <h1>{v.url ? 'Finish your ID check' : "We're checking your ID"}</h1>
+          <p className="muted">{v.url
+            ? 'The check opens on a secure page from our ID partner, Didit. Hold your CNIC up to the camera, then take a short live selfie. It takes about 2 minutes.'
+            : 'Almost done. This screen changes by itself when the result is in.'}</p>
+          {v.note && <Banner tone="warn" title="Note">{v.note}</Banner>}
+          {v.url && <button className="btn" onClick={() => openCheck(v.url)}><IdCard size={18} /> Open the secure check</button>}
+          <p className="tiny muted">Didit keeps the photos, not Nisa. We only get "verified" or "not verified".</p>
+        </div>
+      </div>
+    );
+  }
   if (v.status === 'pending') {
     return (
       <div className="shell no-nav">
@@ -67,17 +87,17 @@ function DeskVerify() {
 
   async function send() {
     setBusy(true);
-    const r = await act('verification/start', { cnic: cnicDigits });
+    const r = await act('verification/start', { cnic: cnicDigits, method });
     setBusy(false);
-    if (r) reload();
+    if (r) { if (r.url) openCheck(r.url); reload(); }
   }
 
   return (
     <div className="shell no-nav">
-      <TopBar title="Verify you're a woman" onBack={step > 0 ? () => setStep(step - 1) : undefined}
+      <TopBar title="Verify you're a woman" onBack={step > 0 ? () => setStep(method === 'auto' && step === 2 ? 0 : step - 1) : undefined}
         right={step === 0 && <button className="icon-btn" aria-label="Sign out" onClick={signOut}><LogOut size={18} /></button>} />
       <div className="page stack">
-        <Steps total={3} at={step} />
+        <Steps total={method === 'auto' ? 2 : 3} at={method === 'auto' && step === 2 ? 1 : step} />
         {v.note && step === 0 && <Banner tone="warn" title="Please send your ID again">{v.note}</Banner>}
         {step === 0 && (
           <>
@@ -88,8 +108,15 @@ function DeskVerify() {
               <div className="list-item"><span className="icon-bubble"><IdCard size={20} /></span><span className="grow"><b>Photos of your CNIC</b><br /><span className="small muted">Front and back</span></span></div>
               <div className="list-item"><span className="icon-bubble"><ScanFace size={20} /></span><span className="grow"><b>A selfie</b><br /><span className="small muted">So we can match your face to the card</span></span></div>
             </div>
-            <Banner icon={<ShieldCheck size={18} />} title="Your privacy">Only our safety team (all women) sees your photos. They are <b>deleted as soon as we decide</b>. We keep only the result.</Banner>
-            <button className="btn" onClick={() => setStep(1)}>Start (about 2 minutes)</button>
+            <Banner icon={<ShieldCheck size={18} />} title="Your privacy">{auto
+              ? <>The check runs on a secure page from our ID partner, <b>Didit</b>. Nisa never keeps your photos. We keep only the result.</>
+              : <>Only our safety team (all women) sees your photos. They are <b>deleted as soon as we decide</b>. We keep only the result.</>}</Banner>
+            {auto
+              ? <>
+                <button className="btn" onClick={() => { setMethod('auto'); setStep(2); }}>Start the check (about 2 minutes)</button>
+                <button className="link-btn" onClick={() => { setMethod('desk'); setStep(1); }}>Or send photos for our team to check by hand</button>
+              </>
+              : <button className="btn" onClick={() => setStep(1)}>Start (about 2 minutes)</button>}
           </>
         )}
         {step === 1 && (
@@ -108,7 +135,7 @@ function DeskVerify() {
               <input className="input" inputMode="numeric" autoComplete="off" placeholder="35202-1234567-8" value={formatCnic(cnicDigits)} maxLength={15}
                 onChange={(e) => setCnic(e.target.value.replace(/\D/g, '').slice(0, 13))} style={{ fontWeight: 800, letterSpacing: '.06em' }} autoFocus />
             </label>
-            <button className="btn" disabled={busy || cnicDigits.length !== 13} onClick={send}>{busy ? 'Sending…' : 'Send for checking'}</button>
+            <button className="btn" disabled={busy || cnicDigits.length !== 13} onClick={send}>{busy ? 'Sending…' : method === 'auto' ? 'Continue to the secure check' : 'Send for checking'}</button>
           </>
         )}
       </div>

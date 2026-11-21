@@ -9,18 +9,15 @@ import { execSync, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { findJava, gradleCommand } from './java-env.mjs';
 
 const root = join(import.meta.dirname, '..');
 const android = join(root, 'android');
 const server = process.argv[2];
 if (!server?.startsWith('https://')) throw new Error('Pass the pilot server address (https://...)');
 
-const winJdk = () => {
-  const base = 'C:/Program Files/Eclipse Adoptium';
-  const jdk = existsSync(base) ? readdirSync(base).find((d) => d.startsWith('jdk-21')) : undefined;
-  return jdk ? join(base, jdk) : undefined;
-};
-const JAVA_HOME = process.env.JAVA_HOME ?? winJdk();
+const java = findJava();
+const JAVA_HOME = java.home;
 const sdk = process.env.ANDROID_HOME ?? join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk');
 
 // 1. Upload key (made once).
@@ -66,7 +63,7 @@ writeFileSync(manPath, manOriginal.replace(/\s*android:usesCleartextTraffic="tru
 try {
   writeFileSync(join(android, 'local.properties'), `sdk.dir=${sdk.replaceAll('\\', '/')}\n`);
   run('npx cap sync android');
-  run(process.platform === 'win32' ? `"${join(android, 'gradlew.bat')}" bundleRelease` : './gradlew bundleRelease', android);
+  run(`${gradleCommand(android, java)} bundleRelease`, android);
 } finally {
   writeFileSync(capPath, capOriginal); // the demo build keeps its own settings
   writeFileSync(manPath, manOriginal);

@@ -46,7 +46,7 @@ export function Welcome({ onSignedIn }) {
     setBusy(true); setError(null);
     try {
       const r = await api('auth/start', { phone });
-      if (LIVE) { setSentTo(r.phone); setPinInfo(r); setPin(''); setPin2(''); setStep('pin'); return; }
+      if (LIVE) { setSentTo(r.phone); setPinInfo(r); setPin(''); setPin2(''); setCode(''); setStep('pin'); if (r.code) setResendIn(45); return; }
       setSentTo(r.phone); setDemoCode(r.demoCode); setStep('code'); setResendIn(30);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
@@ -56,7 +56,7 @@ export function Welcome({ onSignedIn }) {
     if (creating && pin !== pin2) { setError('The two PINs are different. Try again.'); setPin2(''); return; }
     setBusy(true); setError(null);
     try {
-      const r = await api('auth/pin', { phone: sentTo, pin, role });
+      const r = await api('auth/pin', { phone: sentTo, pin, role, code: pinInfo.code ? code : undefined });
       onSignedIn(r.userId, r.token);
     } catch (err) { setError(err.message); setPin(''); setPin2(''); } finally { setBusy(false); }
   }
@@ -137,7 +137,7 @@ export function Welcome({ onSignedIn }) {
         {step === 'phone' ? (
           <form className="stack" onSubmit={(e) => { e.preventDefault(); sendCode(); }}>
             <h1>Your mobile number</h1>
-            <p className="muted">{LIVE ? 'You sign in with your number and a 6-digit PIN. We check your number in person at the sign-up desk.' : 'We send a 6-digit code by SMS.'} <b>Drivers and riders never see your number.</b> All calls and messages stay inside the app.</p>
+            <p className="muted">{LIVE ? 'You sign in with your number and a 6-digit PIN. New numbers get a code by SMS first.' : 'We send a 6-digit code by SMS.'} <b>Drivers and riders never see your number.</b> All calls and messages stay inside the app.</p>
             <label className="field"><span>Mobile number</span>
               <div className="row" style={{ gap: 8 }}>
                 <span className="input" style={{ width: 'auto', display: 'grid', placeItems: 'center', fontWeight: 700, whiteSpace: 'nowrap' }}>🇵🇰 +92</span>
@@ -154,8 +154,16 @@ export function Welcome({ onSignedIn }) {
             <p className="muted">{pinInfo.hasPin
               ? <>For <b>{sentTo}</b>.</>
               : <>{pinInfo.exists ? 'Your PIN was reset. ' : ''}You'll use it to sign in on <b>{sentTo}</b>. Don't share it with anyone, not even us.</>}</p>
+            {pinInfo.code && (
+              <label className="field"><span>Code we sent by SMS to {sentTo}</span>
+                <input className="input otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="6-digit SMS code"
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+                <button type="button" className="link-btn tiny" disabled={resendIn > 0 || busy} onClick={sendCode}>{resendIn > 0 ? `No SMS? Send again in ${resendIn}s` : 'Send the code again'}</button>
+              </label>
+            )}
+            {pinInfo.code && <span className="small strong muted" style={{ marginBottom: -6 }}>Your new 6-digit PIN</span>}
             <input className="input otp" type="password" inputMode="numeric" autoComplete={pinInfo.hasPin ? 'current-password' : 'new-password'} maxLength={6} value={pin} aria-label="6-digit PIN"
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} autoFocus aria-invalid={Boolean(error)} />
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} autoFocus={!pinInfo.code} aria-invalid={Boolean(error)} />
             {!pinInfo.hasPin && (
               <label className="field"><span>Type it again</span>
                 <input className="input otp" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin2} aria-label="Repeat PIN"
@@ -163,7 +171,7 @@ export function Welcome({ onSignedIn }) {
               </label>
             )}
             {error && <p className="small" style={{ color: 'var(--danger)' }} role="alert">{error}</p>}
-            <button className="btn" disabled={busy || pin.length !== 6 || (!pinInfo.hasPin && pin2.length !== 6)}>{busy ? 'Checking…' : 'Continue'}</button>
+            <button className="btn" disabled={busy || pin.length !== 6 || (!pinInfo.hasPin && pin2.length !== 6) || (pinInfo.code && code.length !== 6)}>{busy ? 'Checking…' : 'Continue'}</button>
             {pinInfo.hasPin && <p className="tiny muted center">Forgot your PIN? Visit the sign-up desk with your CNIC and we'll reset it.</p>}
           </form>
         ) : (

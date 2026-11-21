@@ -96,3 +96,13 @@ test('store: saved places are real addresses inside the city', () => {
   const { userId } = store.verifyCode('03007654321', DEMO_OTP, 'rider');
   assert.deepEqual(store.snapshot(userId).me.savedPlaces, {});
 });
+
+test('own map servers can be set without code changes, public ones stay as backup', async () => {
+  const maps = await import('../mock-server/maps.js');
+  maps.configure({ router: 'https://osrm.nisa.example/route/v1/driving/', geocoder: 'https://photon.nisa.example' });
+  assert.deepEqual(maps.mapServers().routers.slice(0, 2), ['https://osrm.nisa.example/route/v1/driving', 'https://routing.openstreetmap.de/routed-car/route/v1/driving']);
+  assert.equal(maps.mapServers().geocoder, 'https://photon.nisa.example');
+  maps.configure({ router: 'not a url' });
+  assert.equal(maps.mapServers().routers.length, 2);
+  assert.equal(maps.mapServers().geocoder, 'https://photon.komoot.io');
+});
