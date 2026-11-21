@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, CarFront, EyeOff, Lock, MessageSquareLock, Sparkles } from 'lucide-react';
+import { ArrowRight, BadgeCheck, MessageSquareLock, Sparkles } from 'lucide-react';
 import { api, apiBase, localStore, LIVE, openLegal } from '../api.js';
 import { useDeviceZone, WaitlistCard } from '../Zone.jsx';
-import { ColourPicker, Sheet, TopBar, Steps, useApp } from '../ui.jsx';
+import { Sheet, TopBar, Steps, useApp } from '../ui.jsx';
+import { Onboarding } from './Onboarding.jsx';
 import { VehicleIcon } from '../vehicles.jsx';
 
 const DEMO_USERS = [
@@ -27,6 +28,7 @@ export function Welcome({ onSignedIn }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [intro, setIntro] = useState(() => !localStore.get('wr.onboarded'));
   const [resendIn, setResendIn] = useState(0);
   const [zone, setZone] = useState(null);
   useEffect(() => { api('zone').then((r) => setZone(r.zone)).catch(() => {}); }, []);
@@ -66,37 +68,49 @@ export function Welcome({ onSignedIn }) {
     } catch (e) { setError(e.message); setCode(''); } finally { setBusy(false); }
   }
 
+  if (intro) return <Onboarding onDone={() => { localStore.set('wr.onboarded', '1'); setIntro(false); }} />;
+
   if (step === 'hello') {
+    const start = (r) => { setRole(r); setStep('phone'); };
     return (
-      <div className="welcome">
+      <div className="start">
         <div className="between">
           <div className="row" style={{ gap: 8 }}>
-            <span className="logo-mark">N</span>
+            <span className="logo-mark sm">N</span>
             <b style={{ fontSize: 18, letterSpacing: '-0.02em' }}>Nisa</b>
           </div>
-          <span className="tiny strong" style={{ opacity: 0.75 }}>Lahore</span>
+          <span className="badge"><BadgeCheck size={13} /> Women only</span>
         </div>
-        <div className="welcome-art" aria-hidden>
-          {['scooty', 'car', 'bicycle', 'premium', 'bike'].map((v, i) => <VehicleIcon key={v} type={v} size={i === 1 ? 112 : 76} className={`wa-${i}`} />)}
+
+        <div className="start-stage">
+          <span className="onb-blob" aria-hidden />
+          <img src={`${import.meta.env.BASE_URL}onboarding/onb-friends.webp`} alt="Two women standing by a car, one waving" draggable={false} />
         </div>
-        <h1 className="welcome-title">Rides by women,<br />for women.</h1>
-        <p style={{ opacity: 0.8, marginTop: 8 }}>Every rider and every driver is ID-checked as a woman. Name your price, pick your driver.</p>
-        <div className="welcome-pills">
-          <span><BadgeCheck size={15} /> Women only</span>
-          <span><EyeOff size={15} /> Number hidden</span>
-          <span><Lock size={15} /> Fixed price</span>
+
+        <div>
+          <h1 className="start-title">Lahore's ride app<br /><span className="hl">for women.</span></h1>
+          <p className="muted" style={{ marginTop: 6 }}>How do you want to start? You can switch any time.</p>
         </div>
-        <div className="welcome-colour">
-          <span className="tiny strong" style={{ opacity: 0.8 }}>Pick your colour</span>
-          <ColourPicker compact />
-        </div>
-        <div style={{ marginTop: 'auto' }} className="stack-sm">
-          <button className="btn dark" onClick={() => { setRole('rider'); setStep('phone'); }}>I want to ride</button>
-          <button className="btn outline" onClick={() => { setRole('driver'); setStep('phone'); }}>
-            <CarFront size={20} /> I want to drive and earn
+
+        <div className="role-grid">
+          <button className="role-card" onClick={() => start('rider')}>
+            <VehicleIcon type="scooty" size={64} />
+            <b>I need a ride</b>
+            <span className="tiny muted">Book in a few taps</span>
+            <span className="go"><ArrowRight size={18} /></span>
           </button>
-          {zone?.polygon && <button className="link-btn on-brand" onClick={() => { setRole('rider'); setStep('zone'); }}>Not at {zone.short}? Join the waitlist</button>}
-          {!LIVE && <button className="link-btn on-brand" onClick={() => setDemo(true)}><Sparkles size={14} /> Open a demo account</button>}
+          <button className="role-card dark" onClick={() => start('driver')}>
+            <VehicleIcon type="car" size={64} />
+            <b>I want to drive</b>
+            <span className="tiny">Earn on your own time</span>
+            <span className="go"><ArrowRight size={18} /></span>
+          </button>
+        </div>
+
+        <div className="center stack-sm" style={{ gap: 2 }}>
+          {zone?.polygon && <button className="link-btn" onClick={() => { setRole('rider'); setStep('zone'); }}>Not at {zone.short}? Join the waitlist</button>}
+          {!LIVE && <button className="link-btn" onClick={() => setDemo(true)}><Sparkles size={14} /> Open a demo account</button>}
+          <button className="link-btn tiny muted" onClick={() => setIntro(true)}>See how Nisa works</button>
         </div>
         <Sheet open={demo} onClose={() => setDemo(false)} title="Demo accounts">
           <p className="muted small mb">Ready-made people for trying the prototype.</p>

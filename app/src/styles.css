@@ -6,7 +6,7 @@
   --brand-ink: #ffffff;
   --brand-2: color-mix(in oklab, var(--brand) 82%, #000);
   --brand-soft: color-mix(in oklab, var(--brand) 16%, var(--surface));
-  --brand-text: color-mix(in oklab, var(--brand) 58%, var(--ink));
+  --brand-text: color-mix(in oklab, var(--brand) 84%, var(--ink));
   --accent: var(--brand);
   --accent-ink: var(--brand-ink);
   --bg: #f6f4f1;
@@ -520,3 +520,36 @@ button.stat { cursor: pointer; }
   .where { min-height: 54px; }
   .welcome-art { height: 120px; }
 }
+
+/* ======================= onboarding + start screen ======================= */
+.onb, .start { min-height: 100dvh; height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; overflow: hidden;
+  padding: calc(14px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom)); touch-action: pan-y; user-select: none; }
+.onb > *, .start > * { flex: none; }
+.onb-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.onb-dots { display: flex; gap: 6px; }
+.onb-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: width .25s, background .25s; }
+.onb-dots button.on { width: 26px; background: var(--brand); }
+.onb-stage, .start-stage { flex: 1 1 auto; min-height: 150px; position: relative; display: grid; place-items: center; }
+.onb-blob { position: absolute; width: min(78vw, 320px); aspect-ratio: 1; border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%; background: var(--brand-soft); }
+.onb-stage img, .start-stage img { position: relative; max-width: min(82%, 340px); max-height: 100%; object-fit: contain; filter: drop-shadow(0 18px 22px rgb(21 19 23 / .16)); animation: onb-in .45s cubic-bezier(.2, .9, .3, 1); }
+@keyframes onb-in { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+.onb-copy { animation: fade .35s; }
+.onb-eyebrow { color: var(--brand-text); text-transform: uppercase; letter-spacing: .08em; }
+.onb-copy h1, .start-title { font-size: clamp(30px, 9.4vw, 40px); line-height: 1.02; letter-spacing: -0.05em; margin: 6px 0 8px; }
+.onb .hl, .start .hl { color: var(--brand-text); }
+.onb-pick { display: grid; gap: 12px; }
+.onb-next { margin-top: 2px; }
+.role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role-card { position: relative; display: grid; justify-items: start; gap: 2px; padding: 12px 14px 16px; border: 0; border-radius: 26px; cursor: pointer; text-align: left; font: inherit;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-soft), inset 0 0 0 1px var(--glass-border); }
+.role-card b { font-size: 16px; letter-spacing: -0.02em; margin-top: 4px; }
+.role-card.dark { background: var(--ink); color: var(--bg); }
+.role-card .go { position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); }
+.role-card:active { transform: scale(.98); }
+@media (max-height: 700px) {
+  .onb, .start { gap: 10px; }
+  .onb-copy h1, .start-title { font-size: 28px; }
+  .role-card .v3d { width: 48px; height: 48px; }
+}
+
+.onb-vehicles { position: relative; width: min(86vw, 340px); height: min(36vh, 280px); margin: 0; }
