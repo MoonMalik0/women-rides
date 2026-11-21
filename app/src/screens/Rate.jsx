@@ -55,7 +55,10 @@ export function RateTrip() {
         </div>
         <button className={cx('btn')} disabled={!stars} onClick={submit}>{stars ? 'Submit rating' : 'Tap the stars to rate'}</button>
         {stars > 2 && <button className="link-btn center" onClick={() => setReport(true)}><Flag size={14} /> Something went wrong? Report it</button>}
-        <p className="tiny muted center row" style={{ justifyContent: 'center', gap: 6 }}><Wallet size={12} /> No extra payment is ever due after the trip. <Ban size={12} /> Don't share your number.</p>
+        <div className="stack-sm small muted" style={{ marginTop: 4 }}>
+          <div className="row" style={{ gap: 8 }}><Wallet size={16} aria-hidden /> No extra payment is ever due after the trip.</div>
+          <div className="row" style={{ gap: 8 }}><Ban size={16} aria-hidden /> Never share your phone number.</div>
+        </div>
       </div>
       <ReportSheet open={report} onClose={() => setReport(false)} tripId={t.id} otherName={other.name} />
     </div>

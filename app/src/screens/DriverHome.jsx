@@ -57,6 +57,19 @@ export function DriverHome({ goTab }) {
           <Tile tone={1} label="Rating" value={me.rating == null ? 'New' : Number(me.rating).toFixed(1)} sub={`${trips(me.trips)}`} icon={<Star size={18} />} />
         </div>
 
+        {(d.location || snap.zone?.polygon) && (
+          <div className="card tight mt" style={{ padding: 0, overflow: 'hidden' }}>
+            <MapView height={170} zone={snap.zone?.polygon} label={d.online ? 'You and the ride requests near you' : 'Where you can take rides'}
+              points={[
+                ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You' }] : []),
+                ...(d.online ? d.requests.slice(0, 8).map((r) => ({ at: r.pickup, kind: 'pickup', key: `req-${r.id}`, label: r.rider?.name })) : []),
+              ]} />
+            <div className="tiny muted" style={{ padding: '8px 14px 10px' }}>
+              {d.online ? (d.requests.length ? `${d.requests.length} pickup${d.requests.length > 1 ? 's' : ''} on the map · ` : '') : ''}
+              {snap.zone ? `Rides start and end inside ${snap.zone.short} (the shaded area)` : 'Your area'}
+            </div>
+          </div>
+        )}
         {d.online && (
           <>
             <SectionTitle>Ride requests</SectionTitle>

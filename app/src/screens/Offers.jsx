@@ -61,7 +61,7 @@ export function Offers() {
           </div>
         ) : (
           <div className="stack">
-            {offers.map((o, i) => <OfferCard key={o.id} o={o} best={sort === 'best' && i === 0 && offers.length > 1} riderFare={r.fare} promo={r.promo} now={now} onChoose={() => setPicked(o)} />)}
+            {offers.map((o, i) => <OfferCard key={o.id} o={o} best={sort === 'best' && i === 0 && offers.length > 1} why={sort === 'best' && i === 0 ? bestReason(o, offers) : null} riderFare={r.fare} promo={r.promo} now={now} onChoose={() => setPicked(o)} />)}
           </div>
         )}
         <button className="btn quiet mt-lg" onClick={() => setCancelAsk(true)}><X size={18} /> Cancel request</button>
@@ -86,12 +86,28 @@ export function Offers() {
   );
 }
 
-function OfferCard({ o, best, riderFare, promo, now, onChoose }) {
+/** Why the "Best match" is on top, in plain words (it isn't always the cheapest). */
+function bestReason(o, all) {
+  const others = all.filter((x) => x.id !== o.id);
+  if (!others.length) return null;
+  const why = [];
+  if (others.every((x) => (o.rating ?? 0) > (x.rating ?? 0))) why.push(`highest rated (${Number(o.rating).toFixed(1)})`);
+  if (others.every((x) => o.etaMin < x.etaMin)) why.push('closest');
+  if (others.every((x) => (o.reliability ?? 0) > (x.reliability ?? 0))) why.push(`most reliable (${o.reliability}%)`);
+  if (others.every((x) => o.price <= x.price)) why.unshift('lowest price');
+  const cheapest = Math.min(...others.map((x) => x.price));
+  const extra = o.price > cheapest ? ` · ${money(o.price - cheapest)} more than the cheapest` : '';
+  const text = why.length ? why.slice(0, 2).join(', ') : 'best mix of price, distance and rating';
+  return text[0].toUpperCase() + text.slice(1) + extra;
+}
+
+function OfferCard({ o, best, why, riderFare, promo, now, onChoose }) {
   const left = Math.max(0, o.expiresAt - now);
   const pct = Math.min(100, (left / 60000) * 100);
   return (
     <div className="card" style={{ position: 'relative', ...(best ? { boxShadow: 'var(--shadow-soft), inset 0 0 0 2px var(--brand)' } : {}) }}>
       {best && <span className="sticker" style={{ position: 'absolute', marginTop: -26, marginLeft: -4 }}>Best match</span>}
+      {best && why && <p className="small strong" style={{ color: 'var(--brand)', margin: '2px 0 10px' }}>{why}</p>}
       <div className="offer-card">
         <Avatar name={o.driverName} id={o.driverId} verified />
         <div style={{ minWidth: 0 }}>

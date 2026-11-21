@@ -105,6 +105,8 @@ a { color: var(--brand); }
 /* ---------- layout ---------- */
 .shell { max-width: 480px; margin: 0 auto; min-height: 100dvh; position: relative; padding-bottom: 120px; }
 .shell.no-nav { padding-bottom: 32px; }
+/* Room under the last line so the floating SOS button never covers it. */
+.shell.has-sos { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .page { padding: 8px 16px 0; }
 .topbar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
@@ -304,12 +306,14 @@ textarea.input { min-height: 96px; resize: vertical; }
 
 /* ---------- tab bar ---------- */
 .tabbar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
-.tabbar-inner { pointer-events: auto; max-width: 440px; margin: 0 auto; display: flex; gap: 4px; padding: 6px; border-radius: 999px; background: var(--glass-strong); backdrop-filter: blur(18px); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--glass-border); }
-.tab { flex: 1; min-height: 52px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); transition: flex .3s; }
-.tab .pill { display: flex; align-items: center; gap: 6px; height: 44px; border-radius: 999px; padding: 0 12px; font-weight: 750; font-size: 13px; }
-.tab[aria-current="page"] { flex: 1.9; color: var(--brand-ink); }
-.tab[aria-current="page"] .pill { background: var(--brand); }
-.tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: -4px; margin-top: -16px; }
+.tabbar-inner { pointer-events: auto; max-width: 440px; margin: 0 auto; display: flex; gap: 2px; padding: 6px 4px; border-radius: 26px; background: var(--glass-strong); backdrop-filter: blur(18px); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--glass-border); }
+.tab { flex: 1; min-height: 56px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); position: relative; }
+.tab .pill { display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 700; font-size: 12px; line-height: 1.1; }
+.tab .ic { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 999px; transition: background .2s; }
+.tab[aria-current="page"] { color: var(--ink); }
+.tab[aria-current="page"] .ic { background: var(--brand); color: var(--brand-ink); }
+.tab[aria-current="page"] .lbl { font-weight: 800; }
+.tab .dot { position: absolute; top: 8px; left: calc(50% + 14px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* ---------- sheet / dialog ---------- */
 .scrim { position: fixed; inset: 0; z-index: 60; background: rgb(20 12 28 / .45); display: flex; align-items: flex-end; justify-content: center; animation: fade .2s; }
@@ -340,7 +344,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 @keyframes drop { from { transform: translateY(-20px); opacity: 0; } }
 .push .app-icon { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; display: grid; place-items: center; background: var(--brand); color: #fff; }
 .push.danger .app-icon { background: var(--danger); }
-.toast { position: fixed; z-index: 90; left: 50%; transform: translateX(-50%); bottom: calc(100px + env(safe-area-inset-bottom)); width: calc(100% - 32px); max-width: 420px; padding: 12px 16px; border-radius: 16px; background: #241b2c; color: #fff; font-size: 14px; font-weight: 600; box-shadow: var(--shadow-float); animation: drop .25s; }
+/* App messages share the notification stack at the top (tap to close), so they never sit on the page's buttons or the tab bar. */
+.toast { pointer-events: auto; width: 100%; max-width: 440px; padding: 12px 16px; border-radius: 16px; border: 0; text-align: left; cursor: pointer; background: #241b2c; color: #fff; font: inherit; font-size: 14px; font-weight: 600; box-shadow: var(--shadow-float); animation: drop .25s; }
 .toast.error { background: var(--danger); }
 
 /* ---------- celebrate ---------- */

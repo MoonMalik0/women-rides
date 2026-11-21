@@ -80,10 +80,11 @@ export function Welcome({ onSignedIn }) {
           <div><Lock size={22} /> The price you agree is locked. No haggling at pickup</div>
         </div>
         <div style={{ marginTop: 'auto' }} className="stack-sm">
-          <button className="btn white" onClick={() => { setRole('rider'); setStep(zone?.deviceCheck ? 'zone' : 'phone'); }}>I want to ride</button>
+          <button className="btn white" onClick={() => { setRole('rider'); setStep('phone'); }}>I want to ride</button>
           <button className="btn" style={{ background: 'rgb(255 255 255 / .14)', color: '#fff', boxShadow: 'inset 0 0 0 1.5px rgb(255 255 255 / .5)' }} onClick={() => { setRole('driver'); setStep('phone'); }}>
             <CarFront size={20} /> I want to drive and earn
           </button>
+          {zone?.polygon && <button className="link-btn" style={{ color: '#fff', opacity: 0.85 }} onClick={() => { setRole('rider'); setStep('zone'); }}>Not at {zone.short}? Join the waitlist</button>}
           {!LIVE && <button className="link-btn" style={{ color: '#fff', opacity: 0.85 }} onClick={() => setDemo(true)}><Sparkles size={14} /> Open a demo account</button>}
         </div>
         <Sheet open={demo} onClose={() => setDemo(false)} title="Demo accounts">
@@ -201,14 +202,17 @@ function ServerSetting() {
   );
 }
 
-/** Before sign-up: is this phone inside the beta zone? If not, the waitlist (no account needed). */
+/** Waitlist without an account (from the welcome screen). Anyone on campus is sent on to sign up. */
 function ZoneStep({ zone, onInside, onBack }) {
   const device = useDeviceZone(zone);
-  useEffect(() => { if (device.status === 'inside' || device.status === 'off') onInside(); }, [device.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (device.status === 'inside') onInside(); }, [device.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="shell no-nav">
-      <TopBar onBack={onBack} title="Ride with us" />
-      <div className="page"><WaitlistCard zone={zone} device={device} /></div>
+      <TopBar onBack={onBack} title="Join the waitlist" />
+      <div className="page">
+        <WaitlistCard zone={zone} device={device.status === 'off' ? { ...device, status: 'outside' } : device} />
+        <button className="link-btn mt" style={{ width: '100%' }} onClick={onInside}>I'm at {zone.short}: sign up now</button>
+      </div>
     </div>
   );
 }

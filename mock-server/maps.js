@@ -7,7 +7,7 @@
 import { SERVICE_AREA, inServiceArea } from '../core/places.js';
 import { roadKm } from '../core/geo.js';
 
-const UA = { 'user-agent': 'WomenRidesPrototype/0.1 (local test)' };
+const UA = { 'user-agent': 'NisaPrototype/0.1 (local test)' };
 const cache = new Map();
 const CACHE_MAX = 500;
 

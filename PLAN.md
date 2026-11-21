@@ -1,6 +1,6 @@
 # Women-only ride app: plan
 
-> **Working name:** "Women Rides" (a placeholder until you choose a name, see section 1).
+> **App name:** **Nisa** (earlier working name: "Women Rides"). Check the trademark before launch, see section 1.
 > **Publisher on Google Play:** Malik & Sons Packages (organisation account).
 > **Written:** 16 Nov 2026. Prices are estimates from public price lists as I know them. **Check every price on the provider's website before you sign up.**
 

@@ -179,6 +179,9 @@ function AppVerify() {
             <Banner icon={<ShieldCheck size={18} />} title="Your privacy">
               Photos go straight to our verification partner. We keep only the result (verified or not), never your ID photos.
             </Banner>
+            <Banner tone="warn" icon={<FileText size={18} />} title="Prototype only">
+              This is the planned automatic check (a verification partner, chosen later). The pilot app works differently: our safety team checks your CNIC photos and selfie by hand, or in person at the sign-up desk.
+            </Banner>
             <button className="btn" onClick={next}>Start (about 2 minutes)</button>
           </>
         )}

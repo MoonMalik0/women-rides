@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bike, Briefcase, CarFront, ChevronRight, Clock, Gift, Home, Lock, MapPin, Minus, Moon, Plus, Search, ShieldCheck, Star, UsersRound, Wallet, X } from 'lucide-react';
+import { Bike, Briefcase, CarFront, ChevronRight, Clock, Gift, Home, LocateFixed, Lock, MapPin, Minus, Moon, Plus, Search, ShieldCheck, Star, UsersRound, Wallet, X } from 'lucide-react';
 import { suggestFare, minRiderFare } from '@core/offers.js';
 import { promoSplit } from '@core/promo.js';
 import { roadKm, etaMinutes, haversineKm } from '@core/geo.js';
@@ -25,27 +25,10 @@ export function RiderHome({ goTab }) {
   const device = useDeviceZone(snap.zone);
   const locked = Boolean(snap.zone) && device.status !== 'off' && device.status !== 'inside';
 
-  if (locked) {
-    return (
-      <>
-        <header className="topbar">
-          <div className="grow">
-            <div className="tiny muted strong">Private beta · {snap.zone.short}</div>
-            <h1 style={{ fontSize: 26 }}>{greeting(snap.now)}, {me.name}</h1>
-          </div>
-          <button className="icon-btn" aria-label="Account" onClick={() => goTab('account')}><Avatar name={me.name} id={me.id} /></button>
-        </header>
-        <div className="page">
-          <WaitlistCard zone={snap.zone} device={device} signedIn maskedPhone={me.phone} as={me.id} />
-          <SectionTitle>While you wait</SectionTitle>
-          <div className="bento">
-            <Tile tone={3} label="Safety" value={me.trustedContacts.length} sub={me.trustedContacts.length === 1 ? 'trusted contact' : 'trusted contacts'} icon={<ShieldCheck size={18} />} onClick={() => goTab('safety')} />
-            <Tile tone={4} label="Price promise" sub="The fare you agree is locked. Report anyone who asks for more." icon={<Lock size={18} />} />
-          </div>
-        </div>
-      </>
-    );
-  }
+  // Outside the beta zone (or location off): the home stays visible, only booking waits.
+  const [waitlist, setWaitlist] = useState(false);
+  const book = (b) => (locked ? setWaitlist(true) : setBooking(b));
+  const unsure = device.status === 'denied' || device.status === 'failed';
 
   return (
     <>
@@ -61,15 +44,24 @@ export function RiderHome({ goTab }) {
           <MapView height={190} label="Women drivers near you" zone={snap.zone?.polygon}
             points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car' }))]} />
           <div style={{ padding: 14 }}>
-            <button className="input row" style={{ cursor: 'pointer', textAlign: 'left', fontWeight: 750, fontSize: 17, minHeight: 58 }} onClick={() => setBooking({})}>
+            <button className="input row" style={{ cursor: 'pointer', textAlign: 'left', fontWeight: 750, fontSize: 17, minHeight: 58 }} onClick={() => book({})}>
               <Search size={20} color="var(--brand)" /> Where to?
             </button>
             {snap.zone && <div className="tiny muted mt" style={{ paddingLeft: 4 }}>Private beta: rides inside {snap.zone.short} (the shaded area)</div>}
+            {locked && device.status !== 'checking' && (
+              <div className="banner warn mt"><MapPin size={18} /><div className="small grow">
+                {unsure ? <>Turn on location so we can check you're at {snap.zone.short}. You need to be there to book.</> : <>You're outside {snap.zone.short}. Rides start and end inside the shaded area.</>}
+                <div className="row mt" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn sm" onClick={device.recheck}><LocateFixed size={16} /> Check again</button>
+                  {!unsure && <button className="btn sm quiet" onClick={() => setWaitlist(true)}>Join the waitlist</button>}
+                </div>
+              </div></div>
+            )}
             <div className="chips mt">
-              {home && <button className="chip" onClick={() => setBooking({ pickup: work ?? snap.places[0], dropoff: home })}><Home size={16} /> Home</button>}
-              {work && <button className="chip" onClick={() => setBooking({ dropoff: work })}><Briefcase size={16} /> Work</button>}
+              {home && <button className="chip" onClick={() => book({ pickup: work ?? snap.places[0], dropoff: home })}><Home size={16} /> Home</button>}
+              {work && <button className="chip" onClick={() => book({ dropoff: work })}><Briefcase size={16} /> Work</button>}
               {recent.map((p) => (
-                <button key={p.name} className="chip" onClick={() => setBooking({ dropoff: p })}><Clock size={16} /> {p.name}</button>
+                <button key={p.name} className="chip" onClick={() => book({ dropoff: p })}><Clock size={16} /> {p.name}</button>
               ))}
             </div>
           </div>
@@ -90,7 +82,10 @@ export function RiderHome({ goTab }) {
           <Tile tone={4} label="Price promise" sub="The fare you agree is locked. Report anyone who asks for more." icon={<Lock size={18} />} />
         </div>
       </div>
-      {booking && <BookingSheet initial={{ pickup: booking.pickup ?? origin, dropoff: booking.dropoff ?? null }} onClose={() => setBooking(null)} />}
+      <Sheet open={waitlist} onClose={() => setWaitlist(false)} title="Not in the beta zone yet">
+        <WaitlistCard zone={snap.zone} device={device} signedIn maskedPhone={me.phone} as={me.id} />
+      </Sheet>
+      {booking && !locked && <BookingSheet initial={{ pickup: booking.pickup ?? origin, dropoff: booking.dropoff ?? null }} onClose={() => setBooking(null)} />}
     </>
   );
 }

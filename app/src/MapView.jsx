@@ -45,7 +45,7 @@ function curve(a, b) {
 const line = (coords) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords ?? [] } });
 
 /**
- * points:   [{ at:{lat,lng}, kind:'pickup'|'dropoff'|'driver'|'car'|'me', label? }]
+ * points:   [{ at:{lat,lng}, kind:'pickup'|'dropoff'|'driver'|'car'|'me', label?, key? }]  (key: when several share a kind)
  * route:    { from, to, coords?, live? }   (the trip; dashed until it is live)
  * approach: { from, to, coords? }          (driver's way to the pickup)
  * onMoveEnd(center) + pin: picking a spot by moving the map under a centre pin
@@ -87,9 +87,34 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
     // Map credits in the top corner, where cards that overlap the map's bottom edge can't cover them.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
     map.current = m;
+    // Some phones (and WebViews) stop drawing before the tiles arrive, which left the map blank until
+    // someone moved it. Keep asking for a redraw (for up to 10 s) until the map says it is fully loaded.
+    let nudges = 0;
+    const nudge = setInterval(() => {
+      if (m.loaded() || ++nudges > 20) { clearInterval(nudge); return; }
+      m.triggerRepaint();
+    }, 500);
+    m.once('remove', () => clearInterval(nudge));
+    // Dark mode: the stock dark map is nearly black, so lift the ground and make roads and labels readable.
+    const tuneDark = () => {
+      for (const l of m.getStyle()?.layers ?? []) {
+        try {
+          if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#2b2433');
+          else if (l.type === 'fill' && /water/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#1d3142');
+          else if (l.type === 'fill' && /park|wood|grass/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#27362c');
+          else if (l.type === 'fill' && /building/.test(l.id)) m.setPaintProperty(l.id, 'fill-color', '#362e40');
+          else if (l.type === 'line' && /highway|road|street|bridge|tunnel/.test(l.id)) {
+            m.setPaintProperty(l.id, 'line-color', /casing/.test(l.id) ? '#241e2b' : '#5d5170');
+          } else if (l.type === 'symbol' && l.paint?.['text-color'] !== undefined) {
+            m.setPaintProperty(l.id, 'text-color', '#d9d0e4');
+            m.setPaintProperty(l.id, 'text-halo-color', '#2b2433');
+          }
+        } catch { /* a layer we don't know: leave it */ }
+      }
+    };
     // Light mode: the soft "positron" map, with a tinted ground and outlined roads so streets stand out.
     const tuneLight = () => {
-      if (isDark()) return;
+      if (isDark()) { tuneDark(); return; }
       for (const l of m.getStyle()?.layers ?? []) {
         try {
           if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#ebe6f0');
@@ -155,7 +180,7 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
     if (!m) return;
     const seen = new Set();
     pts.forEach((p, i) => {
-      const key = p.kind === 'car' ? `car${i}` : p.kind;
+      const key = p.key ?? (p.kind === 'car' ? `car${i}` : p.kind);
       seen.add(key);
       let entry = markers.current.get(key);
       if (!entry || entry.label !== p.label) {

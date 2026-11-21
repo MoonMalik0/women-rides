@@ -23,7 +23,7 @@ export function Trip() {
     { at: t.driverLocation, kind: 'driver', label: isDriver ? 'You' : t.driver.name },
   ];
   return (
-    <div className="shell no-nav">
+    <div className="shell no-nav has-sos">
       <MapView height={260} className="full" points={mapPoints} label="Live trip map"
         route={{ from: t.pickup, to: t.dropoff, coords: t.path, live: t.status === 'in_progress' }}
         approach={t.status === 'driver_on_way' && t.driverLocation ? { from: t.driverLocation, to: t.pickup, coords: t.approach } : null} />

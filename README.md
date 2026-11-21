@@ -1,6 +1,6 @@
-# Women Rides (working name): start here
+# Nisa: start here
 
-A women-only ride app. The rider offers a price, drivers accept or counter, and the rider chooses. Every rider and driver is ID-verified as a woman.
+Nisa is a women-only ride app (earlier working name: "Women Rides"). The rider offers a price, drivers accept or counter, and the rider chooses. Every rider and driver is ID-verified as a woman.
 
 - **[PLAN.md](PLAN.md):** the full plan, costs, timeline and **the decisions only you can make** (section 12).
 - **[research/UX-RESEARCH.md](research/UX-RESEARCH.md):** what people complain about in inDrive and in Pakistani ride apps (harassment through phone numbers, asking for more money, route detours, ignored complaints) and how our app answers each one.
@@ -12,7 +12,7 @@ A women-only ride app. The rider offers a price, drivers accept or counter, and 
 3. **Safety console ↗** opens the safety team's page. **New sign-up ↗** opens a fresh phone for signing up (the SMS code is shown on screen: 123456).
 4. **Reset demo** starts again from scratch.
 
-To run the automatic tests: double-click **`run-tests.cmd`** (58 tests).
+To run the automatic tests: double-click **`run-tests.cmd`** (81 tests).
 
 The maps are **real** (OpenStreetMap, free, no account). You can search any address in Lahore, use your current location, or drop a pin on the map. Fares use the real road distance, and cars drive along real roads. This needs internet.
 
@@ -20,8 +20,8 @@ The maps are **real** (OpenStreetMap, free, no account). You can search any addr
 
 1. Phone and PC on the **same Wi-Fi**.
 2. Double-click **`run-for-phone.cmd`** (leave it open). If Windows asks to allow Node.js on **private networks**, choose Allow.
-3. Install **`release/women-rides-test.apk`** on the phone: copy it over by USB or Google Drive, open it, and allow "install unknown apps" when Android asks. It is a test build, not from Play.
-4. Open **Women Rides** on the phone, then tap **Open a demo account** (or sign up with code 123456).
+3. Install **`release/nisa-test.apk`** on the phone: copy it over by USB or Google Drive, open it, and allow "install unknown apps" when Android asks. It is a test build, not from Play.
+4. Open **Nisa** on the phone, then tap **Open a demo account** (or sign up with code 123456).
 
 The test app talks to your PC's address on the Wi-Fi. If your PC's address changes (new router or network), run **`build-apk.cmd`** again to make a new APK.
 
@@ -45,7 +45,7 @@ The test app talks to your PC's address on the Wi-Fi. If your PC's address chang
 - No real SMS, ID check, push notifications or payments. Each needs an account with a provider, and I'll ask you first (see PLAN.md section 12).
 - The Android app is a **test build** (debug APK, plain http to your PC). The Play version needs the real backend (https), a signing key, an app icon and the final name.
 - English only for now. Urdu is planned before launch.
-- Nothing is online: no Cloudflare projects, no Play upload, no secrets in this folder.
+- The pilot server runs on Cloudflare (see below). Secrets live only in the git-ignored `.secrets/` folder and `.dev.vars`; never commit them.
 
 ## Folder map
 
@@ -90,7 +90,7 @@ The real pilot runs the same rules as the PC prototype, in "live" mode, on Cloud
 Commands:
 - `npm run cloud:dev`: run the pilot server locally at http://127.0.0.1:8791
 - `npm run cloud:deploy`: build and deploy (needs a Cloudflare login)
-- `node scripts/build-apk.mjs https://<worker-address>`: builds `release/women-rides-pilot.apk`
+- `node scripts/build-apk.mjs https://<worker-address>`: builds `release/nisa-pilot.apk`
 
 ### Staying inside the free plan (Nov 2026)
 

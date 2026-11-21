@@ -107,8 +107,7 @@ function Signed({ as, signOut }) {
     <AppCtx.Provider value={ctx}>
       {screen}
       {LIVE && snap.driver?.online && <DriverGps />}
-      <PushBanners />
-      {toastMsg && <div className={cx('toast', toastMsg.tone === 'error' && 'error')} role="status">{toastMsg.text}</div>}
+      <PushBanners toastMsg={toastMsg} closeToast={() => setToast(null)} />
       <Celebrate open={Boolean(celebrate)} title={celebrate?.title} onClose={() => setCelebrate(null)} cta="Let's go">{celebrate?.body}</Celebrate>
     </AppCtx.Provider>
   );
@@ -140,7 +139,7 @@ function Main() {
         <div className="tabbar-inner">
           {tabs.map((t) => (
             <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} aria-label={t.label} onClick={() => { setTab(t.id); window.scrollTo(0, 0); }}>
-              <span className="pill"><t.icon size={21} strokeWidth={tab === t.id ? 2.4 : 1.9} />{tab === t.id && <span>{t.label}</span>}</span>
+              <span className="pill"><span className="ic"><t.icon size={21} strokeWidth={tab === t.id ? 2.4 : 1.9} /></span><span className="lbl">{t.label}</span></span>
               {t.id === 'safety' && pendingCases && tab !== 'safety' && <span className="dot" aria-label="Report update" />}
             </button>
           ))}
@@ -151,8 +150,8 @@ function Main() {
 }
 
 
-/** Phone-style notification banners (stand-in for push notifications). */
-function PushBanners() {
+/** Phone-style notification banners (stand-in for push notifications), plus the app's short messages. */
+function PushBanners({ toastMsg, closeToast }) {
   const { snap } = useApp();
   const seen = useRef(null);
   const [shown, setShown] = useState([]);
@@ -165,9 +164,10 @@ function PushBanners() {
     setShown((s) => [...s, ...fresh].slice(-3));
     for (const n of fresh) setTimeout(() => setShown((s) => s.filter((x) => x.id !== n.id)), n.kind === 'danger' ? 9000 : 5000);
   }, [snap.notifications]);
-  if (!shown.length) return null;
+  if (!shown.length && !toastMsg) return null;
   return (
     <div className="push-stack" aria-live="polite">
+      {toastMsg && <button className={cx('toast', toastMsg.tone === 'error' && 'error')} role="status" onClick={closeToast}>{toastMsg.text}</button>}
       {shown.map((n) => (
         <button key={n.id} className={cx('push', n.kind === 'danger' && 'danger')} onClick={() => setShown((s) => s.filter((x) => x.id !== n.id))}>
           <span className="app-icon"><Bell size={16} /></span>
