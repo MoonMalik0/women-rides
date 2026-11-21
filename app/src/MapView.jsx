@@ -6,6 +6,7 @@ import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { SchematicMap } from './SchematicMap.jsx';
+import { iconUrl } from './vehicles.jsx';
 
 const STYLES = {
   light: 'https://tiles.openfreemap.org/styles/positron',
@@ -18,10 +19,18 @@ const isDark = () => document.documentElement.classList.contains('dark');
 
 const CAR_SVG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="1.6" fill="#fff"/><circle cx="16" cy="17" r="1.6" fill="#fff"/></svg>';
 
-function markerEl(kind, label) {
+function markerEl(kind, label, vehicle) {
   const el = document.createElement('div');
   el.className = `mk mk-${kind}`;
-  if (kind === 'driver' || kind === 'car') el.innerHTML = `<span class="mk-dot">${CAR_SVG}</span>`;
+  if ((kind === 'driver' || kind === 'car') && vehicle) {
+    // The driver's own vehicle as a small 3D picture.
+    const dot = document.createElement('span');
+    dot.className = 'mk-vehicle';
+    const img = document.createElement('img');
+    img.src = iconUrl(vehicle); img.alt = ''; img.draggable = false;
+    dot.appendChild(img);
+    el.appendChild(dot);
+  } else if (kind === 'driver' || kind === 'car') el.innerHTML = `<span class="mk-dot">${CAR_SVG}</span>`;
   else el.innerHTML = '<span class="mk-dot"></span>';
   if (label) {
     const l = document.createElement('span');
@@ -183,10 +192,10 @@ export function MapView({ points = [], center, route, approach, zone, height = 2
       const key = p.key ?? (p.kind === 'car' ? `car${i}` : p.kind);
       seen.add(key);
       let entry = markers.current.get(key);
-      if (!entry || entry.label !== p.label) {
+      if (!entry || entry.label !== p.label || entry.vehicle !== p.vehicle) {
         entry?.marker.remove();
-        const marker = new maplibregl.Marker({ element: markerEl(p.kind, p.label), anchor: 'center' }).setLngLat([p.at.lng, p.at.lat]).addTo(m);
-        entry = { marker, label: p.label, at: p.at };
+        const marker = new maplibregl.Marker({ element: markerEl(p.kind, p.label, p.vehicle), anchor: 'center' }).setLngLat([p.at.lng, p.at.lat]).addTo(m);
+        entry = { marker, label: p.label, vehicle: p.vehicle, at: p.at };
         markers.current.set(key, entry);
         return;
       }

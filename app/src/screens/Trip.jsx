@@ -9,6 +9,7 @@ import { currentPosition } from '../gps.jsx';
 import { Avatar, Banner, Confirm, Rating, Sheet, useApp } from '../ui.jsx';
 import { cx, mmss, money, time, useCountdown } from '../lib.js';
 import { ReportSheet } from './Safety.jsx';
+import { VehicleIcon, vehicleLabel } from '../vehicles.jsx';
 
 export function Trip() {
   const { snap, isDriver } = useApp();
@@ -20,7 +21,7 @@ export function Trip() {
   const mapPoints = [
     { at: t.pickup, kind: 'pickup', label: t.status === 'in_progress' ? undefined : t.pickup.name },
     { at: t.dropoff, kind: 'dropoff', label: t.status === 'in_progress' ? t.dropoff.name : undefined },
-    { at: t.driverLocation, kind: 'driver', label: isDriver ? 'You' : t.driver.name },
+    { at: t.driverLocation, kind: 'driver', label: isDriver ? 'You' : t.driver.name, vehicle: t.vehicle },
   ];
   return (
     <div className="shell no-nav has-sos">
@@ -36,9 +37,9 @@ export function Trip() {
             <div className="grow">
               <div className="row" style={{ gap: 6 }}><h3>{other.name}</h3>{other.verified && <BadgeCheck size={16} color="var(--ok)" aria-label="ID verified" />}</div>
               <div className="small"><Rating value={other.rating} count={other.trips} /></div>
-              {!isDriver && <div className="small muted">{t.driver.colour} {t.driver.vehicle}</div>}
+              {!isDriver && <div className="small muted row" style={{ gap: 6 }}><VehicleIcon type={t.vehicle} size={22} /> {t.driver.colour} {t.driver.vehicle}</div>}
             </div>
-            {!isDriver && <span className="plate">{t.driver.plate}</span>}
+            {!isDriver && (t.driver.plate ? <span className="plate">{t.driver.plate}</span> : <VehicleIcon type={t.vehicle} size={52} />)}
           </div>
           {isDriver && t.note && <div className="banner mt"><StickyNote size={18} /><div className="small"><b>Rider's note:</b> {t.note}</div></div>}
           <div className="between mt" style={{ paddingTop: 12, borderTop: '1px solid var(--line)' }}>
@@ -98,7 +99,7 @@ function RiderStatus({ t, openSos }) {
     <>
       {t.safetyCheck && t.safetyCheck.status !== 'ok' && t.safetyCheck.status !== 'help' && (
         <div className="card danger" role="alert">
-          <div className="row"><span className="icon-bubble danger"><ShieldAlert size={22} /></span><div className="grow"><b>{t.safetyCheck.kind === 'off_route' ? 'Your car is off the expected route' : 'Your car has stopped for a while'}</b><div className="small">Are you OK? {t.safetyCheck.status === 'escalated' ? 'We alerted your contacts and the safety team because you did not answer.' : 'If you don\'t answer within a minute, we alert your trusted contacts and our safety team.'}</div></div></div>
+          <div className="row"><span className="icon-bubble danger"><ShieldAlert size={22} /></span><div className="grow"><b>{t.safetyCheck.kind === 'off_route' ? 'Your ride is off the expected route' : 'Your ride has stopped for a while'}</b><div className="small">Are you OK? {t.safetyCheck.status === 'escalated' ? 'We alerted your contacts and the safety team because you did not answer.' : 'If you don\'t answer within a minute, we alert your trusted contacts and our safety team.'}</div></div></div>
           <div className="row mt">
             <button className="btn ok" onClick={() => act(`trips/${t.id}/safety-check`, { answer: 'ok' }, 'Thanks. We will keep watching the route.')}><Check size={18} /> I'm OK</button>
             <button className="btn danger" onClick={() => { act(`trips/${t.id}/safety-check`, { answer: 'help' }); openSos(); }}>Get help</button>
@@ -112,12 +113,12 @@ function RiderStatus({ t, openSos }) {
         {t.status !== 'in_progress' ? (
           <>
             <ol className="checklist mt" style={{ counterReset: 'n' }}>
-              <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>1</span> Check the plate <span className="plate" style={{ fontSize: 13 }}>{t.driver.plate}</span></li>
-              <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>2</span> {t.driver.colour} {t.driver.vehicle}, driven by {name}</li>
-              <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>3</span> Then tell her your trip PIN</li>
+              {t.driver.plate && <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>1</span> Check the plate <span className="plate" style={{ fontSize: 13 }}>{t.driver.plate}</span></li>}
+              <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>{t.driver.plate ? 2 : 1}</span> <VehicleIcon type={t.vehicle} size={28} /> {t.driver.colour} {t.driver.vehicle}, {t.vehicle === 'bicycle' ? 'ridden' : 'driven'} by {name}</li>
+              <li><span className="icon-bubble ok" style={{ width: 28, height: 28, flexBasis: 28 }}>{t.driver.plate ? 3 : 2}</span> Then tell her your trip PIN</li>
             </ol>
             <div className="pin" aria-label={`Trip PIN ${t.pin.split('').join(' ')}`}>{t.pin.split('').map((d, i) => <span key={i}>{d}</span>)}</div>
-            <p className="tiny muted center">Never get in if the plate or the person doesn't match. Tap Cancel and choose "I felt unsafe".</p>
+            <p className="tiny muted center">Never get on if the {t.driver.plate ? 'plate' : 'vehicle'} or the person doesn't match. Tap Cancel and choose "I felt unsafe".</p>
           </>
         ) : (
           <p className="small muted" style={{ marginTop: 4 }}>
@@ -158,7 +159,7 @@ function DriverStatus({ t }) {
           <input className="input otp" style={{ letterSpacing: 10, fontSize: 24 }} inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} aria-label="Trip PIN" placeholder="••••" />
           <button className="btn auto" disabled={pin.length !== 4}>Start</button>
         </form>
-        <p className="tiny muted" style={{ marginTop: 6 }}>Only start with the right PIN. It proves the right person is in your {t.vehicle}.</p>
+        <p className="tiny muted" style={{ marginTop: 6 }}>Only start with the right PIN. It proves the right person is on your {vehicleLabel(t.vehicle).toLowerCase()} ride.</p>
       </div>
     );
   }
@@ -248,7 +249,7 @@ function ShareLive({ trip, link }) {
   const { act, me } = useApp();
   const [contacts, setContacts] = useState(null);
   useEffect(() => { act(`trips/${trip.id}/share`, {}).then((r) => r && setContacts(r.contacts)); }, [trip.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = `${me.name} is on a Nisa ${trip.vehicle} ride to ${trip.dropoff.name} with ${trip.driver?.name ?? 'her driver'} (plate ${trip.driver?.plate ?? ''}). Follow live: ${link}`;
+  const text = `${me.name} is on a Nisa ${vehicleLabel(trip.vehicle).toLowerCase()} ride to ${trip.dropoff.name} with ${trip.driver?.name ?? 'her driver'}${trip.driver?.plate ? ` (plate ${trip.driver.plate})` : ''}. Follow live: ${link}`;
   if (!contacts) return null;
   return <SendToContacts contacts={contacts} text={text} onSent={(name) => act(`trips/${trip.id}/share`, { contact: name })} />;
 }
@@ -288,7 +289,7 @@ function SosSheet({ open, onClose, trip }) {
     setBusy(false);
     if (r && LIVE) {
       const where = r.link ? `Live trip: ${fullLink(r.link)}` : here ? `My location: https://maps.google.com/?q=${here.lat},${here.lng}` : '';
-      const ride = trip ? ` I'm in a ${trip.vehicle} with ${trip.driver?.name ?? 'my driver'} (${trip.driver?.colour ?? ''} ${trip.driver?.vehicle ?? ''}, plate ${trip.driver?.plate ?? ''}).` : '';
+      const ride = trip ? ` I'm on a ${vehicleLabel(trip.vehicle).toLowerCase()} ride with ${trip.driver?.name ?? 'my driver'} (${trip.driver?.colour ?? ''} ${trip.driver?.vehicle ?? ''}${trip.driver?.plate ? `, plate ${trip.driver.plate}` : ''}).` : '';
       setSent({ contacts: r.contacts, text: `SOS from ${me.name} (Nisa): I need help.${ride} ${where} Please call me, or call 15.` });
     }
   }

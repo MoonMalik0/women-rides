@@ -291,3 +291,10 @@ test('reliability and ranking prefer drivers who keep their rides', () => {
   ];
   assert.equal(rankOffers(offers, 'best', T0)[0].id, 'steady');
 });
+
+test('five vehicle types: bicycle is cheapest, premium dearest', () => {
+  const order = ['bicycle', 'scooty', 'bike', 'car', 'premium'].map((v) => suggestFare(5, v));
+  for (let i = 1; i < order.length; i++) assert.ok(order[i - 1] < order[i], `fare order at ${i}`);
+  assert.equal(suggestFare(0, 'bicycle'), 50);
+  assert.equal(suggestFare(0, 'premium'), 250);
+});

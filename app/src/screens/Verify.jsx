@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { BadgeCheck, Bike, Camera, CarFront, Check, FileText, IdCard, LogOut, ScanFace, ShieldCheck, Clock, PauseCircle, LifeBuoy } from 'lucide-react';
+import { BadgeCheck, Camera, Check, FileText, IdCard, LogOut, ScanFace, ShieldCheck, Clock, PauseCircle, LifeBuoy } from 'lucide-react';
 import { Mascot } from '../Mascot.jsx';
 import { Banner, Steps, TopBar, useApp } from '../ui.jsx';
 import { cx } from '../lib.js';
 import { LIVE } from '../api.js';
 import { PhotoTile } from '../PhotoCapture.jsx';
+import { VEHICLE_LIST, VehicleIcon, exampleModel, licenceText, vehicleLabel, vehicleOf } from '../vehicles.jsx';
 
 // ------------------------------------------------------ women-only ID check
 export function Verify() {
@@ -257,8 +258,8 @@ export function DriverApply() {
           <p className="muted">{LIVE ? 'Usually within a day. This screen changes by itself when you are approved. We may ask to see your vehicle in person.' : "Usually within 24 hours. We'll notify you the moment you can go online."}</p>
           <div className="card" style={{ textAlign: 'left' }}>
             <div className="between"><span className="muted">Vehicle</span><b>{d.vehicle} · {d.colour}</b></div>
-            <div className="between mt"><span className="muted">Number plate</span><span className="plate">{d.plate}</span></div>
-            <div className="between mt"><span className="muted">Type</span><b style={{ textTransform: 'capitalize' }}>{d.vehicleType}</b></div>
+            {d.plate && <div className="between mt"><span className="muted">Number plate</span><span className="plate">{d.plate}</span></div>}
+            <div className="between mt"><span className="muted">Type</span><b className="row" style={{ gap: 6 }}><VehicleIcon type={d.vehicleType} size={24} /> {vehicleLabel(d.vehicleType)}</b></div>
           </div>
           <Banner icon={<ShieldCheck size={18} />} title="While you wait">A 20-minute safety session is free for all new drivers: how to use SOS, the trip PIN, and what to do if a rider makes you uncomfortable.</Banner>
         </div>
@@ -266,12 +267,13 @@ export function DriverApply() {
     );
   }
 
+  const kind = vehicleOf(form.vehicleType);
   const docs = [
-    { k: 'licence', label: 'Driving licence', sub: form.vehicleType === 'bike' ? 'Motorcycle licence' : 'Car licence (LTV)', icon: IdCard },
+    { k: 'licence', label: 'Driving licence', sub: licenceText(kind.id), icon: IdCard },
     { k: 'registration', label: 'Vehicle registration', sub: 'Registration book or smart card', icon: FileText },
-    { k: 'vehiclePhoto', label: 'Photo of your vehicle', sub: 'Number plate clearly visible', icon: Camera },
-  ];
-  const plateOk = /^[A-Za-z]{2,4}[- ]?\d{1,4}$/.test(form.plate.trim());
+    { k: 'vehiclePhoto', label: `Photo of your ${kind.label.toLowerCase()}`, sub: kind.plate ? 'Number plate clearly visible' : 'Whole bicycle, clearly visible', icon: Camera },
+  ].filter((x) => kind.docs.includes(x.k));
+  const plateOk = !kind.plate || /^[A-Za-z]{2,4}[- ]?\d{1,4}$/.test(form.plate.trim());
 
   return (
     <div className="shell no-nav">
@@ -283,11 +285,12 @@ export function DriverApply() {
         {step === 0 && (
           <>
             <h1>What will you drive?</h1>
-            <p className="muted">Bike rides are cheaper and popular with students. Car rides carry up to 3 passengers.</p>
-            {[{ v: 'bike', icon: Bike, t: 'Motorbike', s: 'Your own bike · 1 passenger' }, { v: 'car', icon: CarFront, t: 'Car', s: 'Your own car · up to 3 passengers' }].map((o) => (
-              <button key={o.v} className={cx('doc-tile', form.vehicleType === o.v && 'done')} onClick={() => set({ vehicleType: o.v })} aria-pressed={form.vehicleType === o.v}>
-                <span className="icon-bubble"><o.icon size={22} /></span><span className="grow"><b>{o.t}</b><br /><span className="small muted">{o.s}</span></span>
-                {form.vehicleType === o.v && <Check color="var(--ok)" />}
+            <p className="muted">Bicycles and scooties are great for short campus trips. Cars carry up to 3 passengers.</p>
+            {VEHICLE_LIST.map((o) => (
+              <button key={o.id} className={cx('doc-tile', form.vehicleType === o.id && 'done')} onClick={() => set({ vehicleType: o.id })} aria-pressed={form.vehicleType === o.id}>
+                <span className="v3d-tile"><VehicleIcon type={o.id} size={48} /></span>
+                <span className="grow"><b>{o.label}</b><br /><span className="small muted">{o.blurb} · {o.seats === 1 ? '1 passenger' : `up to ${o.seats} passengers`}{o.licence ? '' : ' · no licence needed'}</span></span>
+                {form.vehicleType === o.id && <Check color="var(--ok)" />}
               </button>
             ))}
             <button className="btn" onClick={() => setStep(1)}>Continue</button>
@@ -296,10 +299,10 @@ export function DriverApply() {
         {step === 1 && (
           <>
             <h1>Your vehicle</h1>
-            <p className="muted">Riders see this to make sure they get into the right {form.vehicleType}.</p>
-            <label className="field"><span>Make and model</span><input className="input" value={form.vehicle} onChange={(e) => set({ vehicle: e.target.value })} placeholder={form.vehicleType === 'bike' ? 'e.g. Honda CD 70' : 'e.g. Suzuki Cultus'} /></label>
+            <p className="muted">Riders see this to make sure they get on the right {kind.label.toLowerCase()}.</p>
+            <label className="field"><span>Make and model</span><input className="input" value={form.vehicle} onChange={(e) => set({ vehicle: e.target.value })} placeholder={exampleModel(kind.id)} /></label>
             <label className="field"><span>Colour</span><input className="input" value={form.colour} onChange={(e) => set({ colour: e.target.value })} placeholder="e.g. White" /></label>
-            <label className="field"><span>Number plate</span><input className="input" value={form.plate} onChange={(e) => set({ plate: e.target.value.toUpperCase() })} placeholder="e.g. LEA-1234" style={{ fontWeight: 800, letterSpacing: '.06em' }} /></label>
+            {kind.plate && <label className="field"><span>Number plate</span><input className="input" value={form.plate} onChange={(e) => set({ plate: e.target.value.toUpperCase() })} placeholder="e.g. LEA-1234" style={{ fontWeight: 800, letterSpacing: '.06em' }} /></label>}
             <button className="btn" disabled={!form.vehicle.trim() || !form.colour.trim() || !plateOk} onClick={() => setStep(2)}>Continue</button>
           </>
         )}

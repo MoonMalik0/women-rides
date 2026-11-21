@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bike, Briefcase, CarFront, ChevronRight, Clock, Gift, Home, LocateFixed, Lock, MapPin, Minus, Moon, Plus, Search, ShieldCheck, Star, UsersRound, Wallet, X } from 'lucide-react';
+import { Briefcase, CarFront, ChevronRight, Clock, Gift, Home, LocateFixed, Lock, MapPin, Minus, Moon, Plus, Search, ShieldCheck, Star, UsersRound, Wallet, X } from 'lucide-react';
 import { suggestFare, minRiderFare } from '@core/offers.js';
 import { promoSplit } from '@core/promo.js';
 import { roadKm, etaMinutes, haversineKm } from '@core/geo.js';
@@ -9,6 +9,7 @@ import { useDeviceZone, WaitlistCard } from '../Zone.jsx';
 import { api } from '../api.js';
 import { Avatar, Banner, Sheet, Tile, SectionTitle, useApp } from '../ui.jsx';
 import { cx, greeting, money, trips } from '../lib.js';
+import { VehicleIcon, countByType } from '../vehicles.jsx';
 
 export function RiderHome({ goTab }) {
   const { snap, me } = useApp();
@@ -20,8 +21,6 @@ export function RiderHome({ goTab }) {
   }, [snap.history, home?.name, work?.name]);
   const [booking, setBooking] = useState(null); // { pickup?, dropoff? }
   const origin = home ?? snap.places[0];
-  const nearCars = snap.nearby.filter((n) => n.vehicleType === 'car').length;
-  const nearBikes = snap.nearby.filter((n) => n.vehicleType === 'bike').length;
   const device = useDeviceZone(snap.zone);
   const locked = Boolean(snap.zone) && device.status !== 'off' && device.status !== 'inside';
 
@@ -42,7 +41,7 @@ export function RiderHome({ goTab }) {
       <div className="page">
         <div className="card tight" style={{ padding: 0, overflow: 'hidden' }}>
           <MapView height={190} label="Women drivers near you" zone={snap.zone?.polygon}
-            points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car' }))]} />
+            points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car', vehicle: n.vehicleType }))]} />
           <div style={{ padding: 14 }}>
             <button className="input row" style={{ cursor: 'pointer', textAlign: 'left', fontWeight: 750, fontSize: 17, minHeight: 58 }} onClick={() => book({})}>
               <Search size={20} color="var(--brand)" /> Where to?
@@ -76,7 +75,7 @@ export function RiderHome({ goTab }) {
 
         <SectionTitle>Your rides</SectionTitle>
         <div className="bento">
-          <Tile tone={1} label="Drivers nearby" value={nearCars + nearBikes} sub={`${nearCars} car${nearCars === 1 ? "" : "s"} · ${nearBikes} bike${nearBikes === 1 ? "" : "s"}`} icon={<CarFront size={18} />} />
+          <Tile tone={1} label="Drivers nearby" value={snap.nearby.length} sub={countByType(snap.nearby) || 'None online right now'} icon={<CarFront size={18} />} />
           <Tile tone={2} label="Your rating" value={me.rating == null ? 'New' : Number(me.rating).toFixed(1)} sub={`${trips(me.trips)}`} icon={<Star size={18} />} />
           <Tile tone={3} label="Safety" value={me.trustedContacts.length} sub={me.trustedContacts.length === 1 ? 'trusted contact' : 'trusted contacts'} icon={<ShieldCheck size={18} />} onClick={() => goTab('safety')} />
           <Tile tone={4} label="Price promise" sub="The fare you agree is locked. Report anyone who asks for more." icon={<Lock size={18} />} />
@@ -155,9 +154,10 @@ function BookingSheet({ initial, onClose }) {
       <div className="stack-sm mt">
         {options.map((o) => (
           <button key={o.id} className={cx('doc-tile', vehicle === o.id && 'done')} aria-pressed={vehicle === o.id} onClick={() => { setVehicle(o.id); setFare(null); }}>
-            <span className="icon-bubble">{o.id === 'bike' ? <Bike size={22} /> : <CarFront size={22} />}</span>
+            <span className="v3d-tile"><VehicleIcon type={o.id} size={48} /></span>
             <span className="grow">
               <b>{o.label}</b> <span className="small muted">· {o.seats === 1 ? '1 passenger' : `up to ${o.seats}`}</span><br />
+              <span className="small muted">{o.blurb}</span><br />
               <span className="small muted">{o.count ? `${o.count} nearby · ${o.eta} min away` : 'No drivers nearby right now'}</span>
             </span>
             <span className="strong num">{km ? money(o.suggested) : ''}</span>

@@ -20,7 +20,7 @@ export function Track({ token }) {
   return (
     <div className="shell no-nav">
       <header className="topbar"><div className="title grow"><span style={{ width: 28, height: 28, borderRadius: '50% 50% 50% 8px', background: '#ff6f61', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900 }}>W</span> Live trip</div></header>
-      {!v.ended && <MapView height={260} className="full" points={[{ at: v.pickup, kind: 'pickup', label: v.pickup.name }, { at: v.dropoff, kind: 'dropoff', label: v.dropoff.name }, { at: v.location, kind: 'driver', label: v.driver.name }]} route={{ from: v.pickup, to: v.dropoff, coords: v.path, live: v.status === 'in_progress' }} label="Live location" />}
+      {!v.ended && <MapView height={260} className="full" points={[{ at: v.pickup, kind: 'pickup', label: v.pickup.name }, { at: v.dropoff, kind: 'dropoff', label: v.dropoff.name }, { at: v.location, kind: 'driver', label: v.driver.name, vehicle: v.vehicle }]} route={{ from: v.pickup, to: v.dropoff, coords: v.path, live: v.status === 'in_progress' }} label="Live location" />}
       <div className="page stack mt">
         {v.alert && <div className="banner danger"><ShieldAlert size={20} /><div className="small grow"><b>{v.riderName} has sent a safety alert.</b><br />Call her now. If you can't reach her, call 15.</div></div>}
         <div className="card">
@@ -29,7 +29,7 @@ export function Track({ token }) {
           <p className="small muted" style={{ marginTop: 4 }}>{v.pickup.name} → {v.dropoff.name}{v.startedAt ? ` · started ${time(v.startedAt)}` : ''}{v.endedAt ? ` · ended ${time(v.endedAt)}` : ''}</p>
         </div>
         <div className="card">
-          <div className="between"><div><b>{v.driver.name}</b> <BadgeCheck size={14} color="var(--ok)" /><div className="small muted">{v.driver.colour} {v.driver.vehicle}</div></div><span className="plate">{v.driver.plate}</span></div>
+          <div className="between"><div><b>{v.driver.name}</b> <BadgeCheck size={14} color="var(--ok)" /><div className="small muted">{v.driver.colour} {v.driver.vehicle}</div></div>{v.driver.plate && <span className="plate">{v.driver.plate}</span>}</div>
           <p className="tiny muted mt">Every driver is a woman verified with her CNIC and a live selfie.</p>
         </div>
         {!v.ended && <a className="btn danger" href="tel:15"><Phone size={18} /> Worried? Call police · 15</a>}

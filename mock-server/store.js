@@ -42,6 +42,15 @@ export function seedUsers() {
     { ...base, id: 'd4', name: 'Zainab', role: 'driver', phone: '+923015556666', verification: approved(), rating: 4.8, ratingCount: 70, trips: 95,
       stats: { completed: 95, cancelledAfterMatch: 1, riderCancels: 0 },
       driver: { documentsStatus: 'approved', vehicleType: 'bike', vehicle: 'Honda CD 70', colour: 'Red', plate: 'LEF-2468', prefs: prefs() }, start: { lat: 31.507, lng: 74.339 } },
+    { ...base, id: 'd5', name: 'Maryam', role: 'driver', phone: '+923031112222', verification: approved(), rating: 4.9, ratingCount: 40, trips: 46,
+      stats: { completed: 46, cancelledAfterMatch: 0, riderCancels: 0 },
+      driver: { documentsStatus: 'approved', vehicleType: 'scooty', vehicle: 'United Scooty 100', colour: 'Pink', plate: 'LEG-3579', prefs: prefs() }, start: { lat: 31.503, lng: 74.336 } },
+    { ...base, id: 'd6', name: 'Hira', role: 'driver', phone: '+923033334444', verification: approved(), rating: 4.8, ratingCount: 22, trips: 25,
+      stats: { completed: 25, cancelledAfterMatch: 0, riderCancels: 0 },
+      driver: { documentsStatus: 'approved', vehicleType: 'bicycle', vehicle: 'Sohrab city bicycle', colour: 'Mint', plate: '', prefs: prefs() }, start: { lat: 31.501, lng: 74.302 } },
+    { ...base, id: 'd7', name: 'Amna', role: 'driver', phone: '+923035556666', verification: approved(), rating: 5.0, ratingCount: 64, trips: 70,
+      stats: { completed: 70, cancelledAfterMatch: 0, riderCancels: 0 },
+      driver: { documentsStatus: 'approved', vehicleType: 'premium', vehicle: 'Toyota Corolla Altis 2023', colour: 'Pearl white', plate: 'LEH-8080', prefs: prefs() }, start: { lat: 31.511, lng: 74.345 } },
     { ...base, id: 'd3', name: 'Hina', role: 'driver', phone: '+923017778888', verification: approved(), rating: null, ratingCount: 0, trips: 0,
       driver: { documentsStatus: 'pending', vehicleType: 'car', vehicle: 'Toyota Yaris', colour: 'Black', plate: 'LEC-9012', prefs: prefs(),
         docs: { licence: true, registration: true, vehiclePhoto: true }, conductAcceptedAt: 0, appliedAt: 0 }, start: { lat: 31.505, lng: 74.34 } },
@@ -317,15 +326,16 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
       const u = user(userId);
       if (u.role !== 'driver') err('not_driver', 'This account is not a driver account');
       const vt = app.vehicleType;
-      if (!VEHICLES[vt]) err('bad_vehicle', 'Choose bike or car');
+      if (!VEHICLES[vt]) err('bad_vehicle', 'Choose a bicycle, scooty, bike, car or premium car');
+      const needs = VEHICLES[vt];
       const vehicle = String(app.vehicle ?? '').trim().slice(0, 40);
       const colour = String(app.colour ?? '').trim().slice(0, 20);
       const plate = String(app.plate ?? '').trim().toUpperCase().slice(0, 12);
-      if (!vehicle || !colour || !/^[A-Z]{2,4}[- ]?\d{1,4}$/.test(plate)) err('bad_vehicle_info', 'Add the make and model, colour and number plate (e.g. LEA-1234)');
+      if (!vehicle || !colour || (needs.plate && !/^[A-Z]{2,4}[- ]?\d{1,4}$/.test(plate))) err('bad_vehicle_info', needs.plate ? 'Add the make and model, colour and number plate (e.g. LEA-1234)' : 'Add the make and model and colour');
       const docs = live ? Object.fromEntries(DOC_PHOTOS.map((k) => [k, Boolean(u.photos?.[k])])) : app.docs || {};
-      if (!docs.licence || !docs.registration || !docs.vehiclePhoto) err('missing_docs', live ? 'Please add a photo of each document' : 'Please add all documents');
+      if (!needs.docs.every((k) => docs[k])) err('missing_docs', live ? 'Please add a photo of each document' : 'Please add all documents');
       if (!app.conductAccepted) err('conduct_required', 'Please accept the code of conduct');
-      u.driver = { ...u.driver, documentsStatus: 'pending', vehicleType: vt, vehicle, colour, plate, docs, conductAcceptedAt: now(), appliedAt: now() };
+      u.driver = { ...u.driver, documentsStatus: 'pending', vehicleType: vt, vehicle, colour, plate: needs.plate ? plate : '', docs, conductAcceptedAt: now(), appliedAt: now() };
       return u.driver;
     });
   }
@@ -435,7 +445,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
         if (activeTripOf(driverId)) continue;
         if (Boolean(peek(users, driverId)?.reviewer) !== Boolean(ridersById[riderId].reviewer)) continue;
         if (visibleRequests([r], { driver: users.get(driverId), location: o.location, ridersById, now: t }).length) {
-          notify(driverId, `New ${r.vehicle} request: ${r.pickup.name} → ${r.dropoff.name}, ${RULES.currency} ${r.fare}`, 'request');
+          notify(driverId, `New ${VEHICLES[r.vehicle].label.toLowerCase()} request: ${r.pickup.name} → ${r.dropoff.name}, ${RULES.currency} ${r.fare}`, 'request');
         }
       }
       return r;
@@ -523,7 +533,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     }
     const fresh = rider.trustedContacts.filter((c) => !trip.sharedWith.includes(c.name));
     for (const c of fresh) {
-      sms(c, `${firstName(rider.name)} is on a ${trip.vehicle} ride to ${trip.dropoff.name}. Follow live: /track/${trip.shareToken}`);
+      sms(c, `${firstName(rider.name)} is on a ${(VEHICLES[trip.vehicle]?.label ?? trip.vehicle).toLowerCase()} ride to ${trip.dropoff.name}. Follow live: /track/${trip.shareToken}`);
       trip.sharedWith.push(c.name);
     }
     if (auto && fresh.length) notify(rider.id, `It's night, so we shared this trip with ${fresh.map((c) => c.name).join(', ')} automatically.`, 'ok');

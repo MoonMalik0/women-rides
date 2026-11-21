@@ -11,6 +11,9 @@ const DEMO_USERS = [
   { id: 'd1', name: 'Sana', what: 'Driver · car · approved' },
   { id: 'd2', name: 'Fatima', what: 'Driver · car · approved' },
   { id: 'd4', name: 'Zainab', what: 'Driver · bike · approved' },
+  { id: 'd5', name: 'Maryam', what: 'Driver · scooty · approved' },
+  { id: 'd6', name: 'Hira', what: 'Driver · bicycle · approved' },
+  { id: 'd7', name: 'Amna', what: 'Driver · premium car · approved' },
   { id: 'd3', name: 'Hina', what: 'Driver · documents being checked' },
 ];
 

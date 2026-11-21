@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { BadgeCheck, Bike, CarFront, Clock, Lock, Search, TrendingUp, X } from 'lucide-react';
+import { BadgeCheck, Clock, Lock, Search, TrendingUp, X } from 'lucide-react';
 import { rankOffers } from '@core/offers.js';
 import { promoSplit } from '@core/promo.js';
 import { MapView } from '../MapView.jsx';
+import { VehicleIcon, vehicleLabel } from '../vehicles.jsx';
 import { Avatar, Confirm, Rating, useApp } from '../ui.jsx';
 import { cx, mmss, money, useCountdown } from '../lib.js';
 
@@ -16,7 +17,6 @@ export function Offers() {
   const now = Date.now() + skew;
   const offers = rankOffers(r.offers, sort, now);
   const waitedS = Math.floor((now - r.createdAt) / 1000);
-  const VIcon = r.vehicle === 'bike' ? Bike : CarFront;
 
   return (
     <div className="shell no-nav">
@@ -25,7 +25,7 @@ export function Offers() {
         <div className="card" style={{ marginTop: -36, position: 'relative' }}>
           <div className="between">
             <div>
-              <div className="tiny muted strong row" style={{ gap: 6 }}><VIcon size={14} /> {r.vehicle === 'bike' ? 'Bike' : 'Car'} · {r.distanceKm} km · cash</div>
+              <div className="tiny muted strong row" style={{ gap: 6 }}><VehicleIcon type={r.vehicle} size={22} /> {vehicleLabel(r.vehicle)} · {r.distanceKm} km · cash</div>
               <div className="row" style={{ gap: 8, marginTop: 2 }}><span className="price" style={{ fontSize: 28 }}>{money(r.fare)}</span><span className="small muted">your offer</span></div>
               {r.promo && <span className="badge ok" style={{ marginTop: 4 }}>{r.promo.code} · we cover up to {money(r.promo.capPkr)}</span>}
             </div>

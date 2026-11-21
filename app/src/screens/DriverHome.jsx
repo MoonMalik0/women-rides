@@ -5,6 +5,7 @@ import { MapView } from '../MapView.jsx';
 import { LIVE } from '../api.js';
 import { currentPosition } from '../gps.jsx';
 import { Mascot } from '../Mascot.jsx';
+import { VehicleIcon, aVehicle } from '../vehicles.jsx';
 import { Avatar, Banner, EmptyState, Rating, SectionTitle, Segmented, Sheet, Tile, useApp } from '../ui.jsx';
 import { dayName, greeting, mmss, money, relDay, time, trips, useCountdown } from '../lib.js';
 
@@ -17,7 +18,7 @@ export function DriverHome({ goTab }) {
     <>
       <header className="topbar">
         <div className="grow">
-          <div className="tiny muted strong">{me.driver.colour} {me.driver.vehicle} · <span className="plate" style={{ fontSize: 11, padding: '1px 6px' }}>{me.driver.plate}</span></div>
+          <div className="tiny muted strong row" style={{ gap: 6 }}><VehicleIcon type={me.driver.vehicleType} size={22} /> {me.driver.colour} {me.driver.vehicle}{me.driver.plate && <> · <span className="plate" style={{ fontSize: 11, padding: '1px 6px' }}>{me.driver.plate}</span></>}</div>
           <h1 style={{ fontSize: 26 }}>{greeting(snap.now)}, {me.name}</h1>
         </div>
         <button className="icon-btn" aria-label="Account" onClick={() => goTab('account')}><Avatar name={me.name} id={me.id} /></button>
@@ -61,7 +62,7 @@ export function DriverHome({ goTab }) {
           <div className="card tight mt" style={{ padding: 0, overflow: 'hidden' }}>
             <MapView height={170} zone={snap.zone?.polygon} label={d.online ? 'You and the ride requests near you' : 'Where you can take rides'}
               points={[
-                ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You' }] : []),
+                ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : []),
                 ...(d.online ? d.requests.slice(0, 8).map((r) => ({ at: r.pickup, kind: 'pickup', key: `req-${r.id}`, label: r.rider?.name })) : []),
               ]} />
             <div className="tiny muted" style={{ padding: '8px 14px 10px' }}>
@@ -74,7 +75,7 @@ export function DriverHome({ goTab }) {
           <>
             <SectionTitle>Ride requests</SectionTitle>
             {d.requests.length === 0
-              ? <div className="card"><EmptyState title="No requests right now">Stay online. We'll show a notification the moment a rider nearby asks for a {me.driver.vehicleType}.</EmptyState></div>
+              ? <div className="card"><EmptyState title="No requests right now">Stay online. We'll show a notification the moment a rider nearby asks for {aVehicle(me.driver.vehicleType)}.</EmptyState></div>
               : <div className="stack">{d.requests.map((r) => <RequestCard key={r.id} r={r} />)}</div>}
           </>
         )}

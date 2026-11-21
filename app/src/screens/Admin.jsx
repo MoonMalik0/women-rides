@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, Check, ClipboardCopy, Gift, ListOrdered, LogOut, MapPinned, MessageSquare, Route, ScrollText, ShieldAlert, Siren, UserCheck, Users, Wallet } from 'lucide-react';
 import { api, apiBase, useLive, LIVE, adminToken, setAdminToken, closeLive } from '../api.js';
 import { cx, money, time } from '../lib.js';
+import { VehicleIcon, licenceText, vehicleLabel } from '../vehicles.jsx';
 
 export function Admin() {
   const [signedIn, setSignedIn] = useState(() => !LIVE || Boolean(adminToken()));
@@ -231,16 +232,16 @@ function IdCheckCard({ u, run }) {
 function DocsCard({ d, run }) {
   const [ok, setOk] = useState({});
   const items = [
-    `The licence is for a ${d.vehicleType === 'bike' ? 'motorcycle' : 'car'}, valid, and in her name`,
-    `The registration and the vehicle photo show plate ${d.plate}`,
-    `The vehicle is a ${d.colour} ${d.vehicle}`,
-  ];
+    licenceText(d.vehicleType) && `${licenceText(d.vehicleType)}: valid and in her name`,
+    d.plate && `The registration and the vehicle photo show plate ${d.plate}`,
+    `The vehicle is a ${d.colour} ${d.vehicle} (${vehicleLabel(d.vehicleType).toLowerCase()})`,
+  ].filter(Boolean);
   const allTicked = items.every((_, i) => ok[i]) && d.verified;
   return (
     <section className="card">
       <div className="between" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <div><b style={{ fontSize: 17 }}>{d.name}</b> <span className="plate" style={{ fontSize: 12 }}>{d.plate}</span>
-          <div className="small muted">{d.colour} {d.vehicle} · {d.vehicleType} · {d.phone}</div></div>
+        <div><b style={{ fontSize: 17 }}>{d.name}</b> {d.plate && <span className="plate" style={{ fontSize: 12 }}>{d.plate}</span>}
+          <div className="small muted row" style={{ gap: 6 }}><VehicleIcon type={d.vehicleType} size={22} /> {d.colour} {d.vehicle} · {vehicleLabel(d.vehicleType)} · {d.phone}</div></div>
         <span className={cx('badge', d.verified ? 'ok' : 'warn')}>ID {d.verified ? 'approved' : 'not approved yet'}</span>
       </div>
       {d.photos.length > 0

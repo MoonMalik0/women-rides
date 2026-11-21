@@ -6,9 +6,17 @@
 
 import { roadKm, etaMinutes, haversineKm } from './geo.js';
 
+// Listed cheapest first (the order riders see them in).
+// licence: what the driver's licence must cover (null = none needed).
+// docs: photos a driver sends with her application. plate: needs a number plate.
+const vehicle = (v) => Object.freeze({ plate: true, docs: Object.freeze(['licence', 'registration', 'vehiclePhoto']), ...v });
 export const VEHICLES = Object.freeze({
-  bike: Object.freeze({ id: 'bike', label: 'Bike', seats: 1, baseFare: 60, perKm: 22, minimumFare: 80, speedKmh: 25 }),
-  car: Object.freeze({ id: 'car', label: 'Car', seats: 3, baseFare: 120, perKm: 40, minimumFare: 150, speedKmh: 22 }),
+  bicycle: vehicle({ id: 'bicycle', label: 'Bicycle', blurb: 'Short trips on campus', seats: 1, baseFare: 30, perKm: 12, minimumFare: 50, speedKmh: 14,
+    licence: null, plate: false, docs: Object.freeze(['vehiclePhoto']) }),
+  scooty: vehicle({ id: 'scooty', label: 'Scooty', blurb: 'Easy, light scooter', seats: 1, baseFare: 50, perKm: 18, minimumFare: 70, speedKmh: 22, licence: 'motorcycle' }),
+  bike: vehicle({ id: 'bike', label: 'Bike', blurb: 'Motorbike', seats: 1, baseFare: 60, perKm: 22, minimumFare: 80, speedKmh: 25, licence: 'motorcycle' }),
+  car: vehicle({ id: 'car', label: 'Car', blurb: 'Everyday car', seats: 3, baseFare: 120, perKm: 40, minimumFare: 150, speedKmh: 22, licence: 'car' }),
+  premium: vehicle({ id: 'premium', label: 'Premium car', blurb: 'Newer car with AC', seats: 3, baseFare: 200, perKm: 60, minimumFare: 250, speedKmh: 22, licence: 'car' }),
 });
 
 export const RULES = Object.freeze({

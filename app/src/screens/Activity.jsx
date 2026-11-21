@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Bike, CarFront, Flag, Lock, Star, XCircle } from 'lucide-react';
+import { Flag, Lock, Star, XCircle } from 'lucide-react';
 import { Avatar, EmptyState, Sheet, useApp } from '../ui.jsx';
 import { money, relDay, time } from '../lib.js';
 import { ReportSheet } from './Safety.jsx';
+import { VehicleIcon } from '../vehicles.jsx';
 
 export function Activity() {
   const { snap } = useApp();
@@ -26,7 +27,7 @@ export function Activity() {
             <div className="list">
               {g.items.map((h) => (
                 <button key={h.id} className="list-item" onClick={() => setOpen(h)}>
-                  <span className={`icon-bubble ${h.status === 'cancelled' ? 'danger' : ''}`}>{h.status === 'cancelled' ? <XCircle size={18} /> : h.vehicle === 'bike' ? <Bike size={18} /> : <CarFront size={18} />}</span>
+                  {h.status === 'cancelled' ? <span className="icon-bubble danger"><XCircle size={18} /></span> : <span className="v3d-tile" style={{ width: 44, height: 44, flexBasis: 44, borderRadius: 14 }}><VehicleIcon type={h.vehicle} size={36} /></span>}
                   <span className="grow"><b>{h.dropoff}</b><br /><span className="small muted">{time(h.at)} · {h.other?.name} · {h.status === 'cancelled' ? 'Cancelled' : 'Cash'}</span></span>
                   <b className="num">{h.status === 'cancelled' ? '—' : money(h.fare)}</b>
                 </button>

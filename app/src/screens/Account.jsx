@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { BadgeCheck, Briefcase, CarFront, FileText, Home, Languages, LogOut, MapPin, Palette, Phone, ShieldCheck, Trash2, Wallet } from 'lucide-react';
+import { BadgeCheck, Briefcase, FileText, Home, Languages, LogOut, MapPin, Palette, Phone, ShieldCheck, Trash2, Wallet } from 'lucide-react';
 import { api, localStore, openLegal, setAdminToken } from '../api.js';
 import { pushAvailable, registerStaffPhone } from '../push.js';
 import { PlacePicker } from '../PlacePicker.jsx';
+import { VehicleIcon } from '../vehicles.jsx';
 import { Avatar, Confirm, ListItem, Rating, SectionTitle, Segmented, Sheet, useApp } from '../ui.jsx';
 import { applyTheme } from '../lib.js';
 
@@ -32,8 +33,8 @@ export function Account() {
           <>
             <SectionTitle>Your vehicle</SectionTitle>
             <div className="list">
-              <ListItem icon={<CarFront size={18} />} title={`${me.driver.colour} ${me.driver.vehicle}`} sub={<span className="plate" style={{ fontSize: 12 }}>{me.driver.plate}</span>} />
-              <ListItem icon={<ShieldCheck size={18} />} tone="ok" title="Documents approved" sub="Licence, registration and vehicle photo" />
+              <ListItem icon={<VehicleIcon type={me.driver.vehicleType} size={30} />} title={`${me.driver.colour} ${me.driver.vehicle}`} sub={me.driver.plate ? <span className="plate" style={{ fontSize: 12 }}>{me.driver.plate}</span> : 'No number plate needed'} />
+              <ListItem icon={<ShieldCheck size={18} />} tone="ok" title="Documents approved" sub={me.driver.vehicleType === 'bicycle' ? 'Bicycle photo' : 'Licence, registration and vehicle photo'} />
               <PayoutNumber />
               <div className="list-item" style={{ display: 'block' }}>
                 <div className="strong mb">Max pickup distance</div>

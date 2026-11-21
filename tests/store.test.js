@@ -289,3 +289,23 @@ test('account deletion removes personal data but keeps safety records', () => {
   assert.equal(store.adminState().cases.length, 1, 'case log kept');
   assert.equal(store.adminState().users.some((u) => u.id === 'r1'), false);
 });
+
+test('a bicycle driver applies without a plate, licence or registration', () => {
+  const { store, runJobs } = setup();
+  const { userId } = store.verifyCode('03451234999', DEMO_OTP, 'driver');
+  store.setProfile(userId, { name: 'Saba' });
+  store.startVerification(userId); runJobs();
+  store.applyDriver(userId, { vehicleType: 'bicycle', vehicle: 'Sohrab', colour: 'Green', plate: '', docs: { vehiclePhoto: 1 }, conductAccepted: true });
+  const d = store.snapshot(userId).me.driver;
+  assert.equal(d.vehicleType, 'bicycle');
+  assert.equal(d.plate, '');
+  assert.throws(() => store.applyDriver(userId, { vehicleType: 'scooty', vehicle: 'Scooty', colour: 'Pink', plate: '', docs: { vehiclePhoto: 1 }, conductAccepted: true }));
+  assert.throws(() => store.applyDriver(userId, { vehicleType: 'plane', vehicle: 'x', colour: 'x', plate: 'LEX-1', docs: {}, conductAccepted: true }));
+});
+
+test('scooty and premium requests reach only drivers with that vehicle', () => {
+  for (const [vehicle, driver] of [['scooty', 'd5'], ['premium', 'd7']]) {
+    const { trip } = matchedTrip(createStore(), { vehicle, driver });
+    assert.equal(trip.vehicle, vehicle);
+  }
+});
