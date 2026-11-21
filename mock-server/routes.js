@@ -8,6 +8,7 @@ import { RideError } from '../core/offers.js';
 import { cleanPlace } from '../core/places.js';
 import { PHOTO_KINDS, VERIFY_PHOTOS, DOC_PHOTOS } from './store.js';
 import { readDecision } from './kyc.js';
+import { judge } from './precheck.js';
 
 const ADMIN_TTL_MS = 12 * 60 * 60_000; // staff sign in again every 12 hours
 const ADMIN_TRIES = 8;
@@ -55,7 +56,8 @@ export function readCnic(input) {
 
 // kyc: createDidit(...) or null (in-person check only). phoneCodes: send a sign-up code by SMS
 // through the helper phone. siteUrl: the public address, used in SMS links.
-export function createApi({ store, maps, live = false, adminPassword = '', pinPepper = '', relayKey = '', photos = memoryPhotos(), kyc = null, phoneCodes = false, siteUrl = '' }) {
+export function createApi({ store, maps, live = false, adminPassword = '', pinPepper = '', relayKey = '', photos = memoryPhotos(), kyc = null, phoneCodes = false, siteUrl = '', precheck = null, later = null }) {
+  // later(promise): run slow work after answering (the Worker saves when it ends). Without it we wait (tests, PC).
   if (store.setFeatures) store.setFeatures({ autoId: Boolean(live && kyc), phoneCodes: Boolean(live && phoneCodes && relayKey) });
   const site = (c) => String(siteUrl || c.origin || '').replace(/\/$/, '');
   const adminSessions = new Map(); // token -> expiry (memory only: staff sign in again after a server restart)
@@ -203,7 +205,12 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
         catch { throw new RideError('kyc_unavailable', 'The automatic check is not working right now. Please send photos instead.'); }
         return store.startVerification(me, cnic, session);
       }
-      return store.startVerification(me, cnic);
+      const v = store.startVerification(me, cnic);
+      if (precheck && v.status === 'pending') {
+        const job = runPrecheck(me, v.ref, id.digits);
+        if (later) later(job); else await job;
+      }
+      return v;
     }),
     // Didit calls this with the result. Trusted only if the signature matches our webhook secret.
     R('POST', 'kyc/didit', async (c) => {
@@ -293,6 +300,21 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
     R('POST', 'sos', (c) => store.sos(who(c), c.body.tripId, c.body.location ?? null)),
     R('POST', 'reports', (c) => store.report(who(c), c.body)),
   ];
+
+  /** Reads her CNIC and selfie with the free AI model; staff see the flags. Never blocks her. */
+  async function runPrecheck(userId, ref, typedDigits) {
+    try {
+      const [front, selfie] = await Promise.all([photos.get(`photo:${userId}:cnicFront`), photos.get(`photo:${userId}:selfie`)]);
+      const [card, face] = await Promise.all([
+        front ? precheck.card(front).catch(() => null) : null,
+        selfie ? precheck.selfie(selfie).catch(() => null) : null,
+      ]);
+      const firstName = store.snapshot(userId).me.name;
+      store.setPrecheck(userId, ref, judge({ card, selfie: face, typedDigits, firstName }));
+    } catch (e) {
+      console.error('precheck failed', e?.message);
+    }
+  }
 
   /** { method, pathname, query: URLSearchParams, body, token } -> { status, body } */
   async function handle(ctx) {

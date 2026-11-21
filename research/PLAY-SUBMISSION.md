@@ -35,6 +35,8 @@ All data is **encrypted in transit** (HTTPS). Users **can ask for deletion** (in
 | App info and performance (crash/error reports) | Yes | No | Analytics (fixing errors) | Required |
 | Device IDs (push token) | Yes | No | Notifications | Optional |
 
+Photos are also read by Cloudflare Workers AI (our own server provider, zero data retention) to pre-check the CNIC; that is processing on our behalf, not sharing.
+
 Note on "shared": Google counts a service provider that processes data on our behalf (Cloudflare servers, Firebase notifications) as **not** shared. Didit processes ID photos for us as a service provider too. If in doubt, declare it as shared, because that is the safer answer.
 
 ## Permissions to explain

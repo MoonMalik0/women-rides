@@ -22,6 +22,7 @@ import { LAUNCH_ZONE } from '../core/zone.js';
 import { cleanPlace } from '../core/places.js';
 import { sendPush } from './fcm.js';
 import { createDidit } from '../mock-server/kyc.js';
+import { createPrecheck } from '../mock-server/precheck.js';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -107,7 +108,9 @@ export class Hub extends DurableObject {
       const photos = { put: (k, v) => st.put(k, v), get: async (k) => (await st.get(k)) ?? null, del: (keys) => st.delete(keys) };
       this.api = createApi({ store: this.store, maps, live: true, adminPassword: env.ADMIN_PASSWORD ?? '', pinPepper: env.PIN_PEPPER ?? '', relayKey: env.RELAY_KEY ?? '', photos,
         kyc: createDidit({ apiKey: env.DIDIT_API_KEY, workflowId: env.DIDIT_WORKFLOW_ID, webhookSecret: env.DIDIT_WEBHOOK_SECRET }),
-        phoneCodes: env.PHONE_CHECK === 'sms', siteUrl: env.SITE_URL ?? '' });
+        phoneCodes: env.PHONE_CHECK === 'sms', siteUrl: env.SITE_URL ?? '',
+        precheck: env.PRECHECK === 'off' ? null : createPrecheck(env.AI),
+        later: (job) => job.then(() => this.save()).catch((e) => console.error('later failed', e?.message)) });
       this.store.subscribe(() => this.pushSoon());
       this.loop();
     });

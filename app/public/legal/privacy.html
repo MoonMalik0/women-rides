@@ -30,7 +30,7 @@
 <p>The check confirms that you are a woman aged 18 or over. It is done in one of two ways:</p>
 <ul>
 <li><b>Automatic check (when offered):</b> you show your CNIC and take a short live selfie on a secure page run by our identity partner, <b>Didit</b> (didit.me). Didit compares your face with the card and tells us the result, the sex shown on the card and the card number, so we can check it matches the number you typed. Didit keeps the photos under its own privacy policy; Nisa does not receive or keep them.</li>
-<li><b>Check by our team:</b> your CNIC and selfie photos are seen only by our safety team (all women). <b>They are deleted as soon as a decision is made.</b></li>
+<li><b>Check by our team:</b> your CNIC and selfie photos are seen only by our safety team (all women). Before they look, an automatic tool on our own servers (Cloudflare Workers AI, which does not keep the photos) reads the card to point out problems, such as a number that does not match. It never decides on its own: a person always does. <b>The photos are deleted as soon as a decision is made.</b></li>
 </ul>
 <p>Either way we keep only the result (approved or not), the last 4 digits of your CNIC, and a one-way code of the CNIC number so the same card cannot be used for a second account or after removal.</p>
 

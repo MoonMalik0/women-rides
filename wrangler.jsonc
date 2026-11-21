@@ -19,5 +19,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
   "observability": { "enabled": true },
   // Sign-up code by SMS (only used while the helper phone is sending; otherwise the desk checks the number).
-  "vars": { "PHONE_CHECK": "sms" }
+  "vars": { "PHONE_CHECK": "sms" },
+  // Free AI pre-check of CNIC photos (Workers AI free daily allowance). Set PRECHECK=off to stop it.
+  "ai": { "binding": "AI" }
 }

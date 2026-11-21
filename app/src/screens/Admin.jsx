@@ -188,6 +188,32 @@ function Checks({ items, value, onChange }) {
   );
 }
 
+const PRECHECK_LOOK = {
+  pass: { tone: 'ok', title: 'Auto pre-check: no problems found', note: 'Still compare the selfie with the card photo yourself.' },
+  warn: { tone: 'warn', title: 'Auto pre-check: look closely', note: null },
+  fail: { tone: 'danger', title: 'Auto pre-check: probably not eligible', note: 'Check the card yourself before deciding.' },
+  unreadable: { tone: 'warn', title: 'Auto pre-check: could not read the card', note: 'Check the photos by eye, or ask her to send them again.' },
+};
+/** The free AI pre-check (flags only). A person always makes the decision. */
+function PrecheckBox({ p }) {
+  if (!LIVE) return null;
+  if (!p) return <p className="tiny muted mt">Auto pre-check: not run (AI busy or off). Check by eye.</p>;
+  const look = PRECHECK_LOOK[p.verdict] ?? PRECHECK_LOOK.warn;
+  return (
+    <div className={cx('banner mt', look.tone)}>
+      {p.verdict === 'pass' ? <Check size={18} /> : <AlertTriangle size={18} />}
+      <div className="small">
+        <b>{look.title}</b>
+        {p.flags?.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{p.flags.map((f) => <li key={f.text}>{f.text}</li>)}</ul>}
+        <div className="tiny muted" style={{ marginTop: 4 }}>
+          Card: gender {p.gender ?? '?'} · number {p.numberMatch == null ? 'unread' : p.numberMatch ? 'matches' : 'different'} · name {p.nameMatch == null ? 'unread' : p.nameMatch ? 'matches' : 'different'}
+          {look.note ? ` · ${look.note}` : ''}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function IdCheckCard({ u, run }) {
   const [ok, setOk] = useState({});
   const [why, setWhy] = useState('blurry');
@@ -204,6 +230,7 @@ function IdCheckCard({ u, run }) {
         <div><b style={{ fontSize: 17 }}>{u.name}</b> <span className="badge">{u.role === 'driver' ? 'Captain' : 'Rider'}</span>
           <div className="small muted">{u.phone} · code {u.ref} · sent {when(u.submittedAt)}</div></div>
       </div>
+      <PrecheckBox p={u.precheck} />
       {u.femaleDigit === false && (
         <div className="banner danger mt"><AlertTriangle size={18} /><div className="small"><b>Check carefully:</b> the CNIC number she typed ends in an odd digit. On Pakistani CNICs an odd last digit means male. Only approve if the card itself shows otherwise.</div></div>
       )}

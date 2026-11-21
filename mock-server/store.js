@@ -393,6 +393,15 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     });
   }
 
+  /** Free AI pre-check result (flags only) for the check that is still waiting. */
+  function setPrecheck(userId, ref, result) {
+    mutate(() => {
+      const u = users.get(userId); // read inside mutate so the change is saved
+      if (!u || u.verification.status !== 'pending' || u.verification.ref !== ref) return;
+      u.verification = { ...u.verification, precheck: { ...result, at: now() } };
+    });
+  }
+
   /** Checks the CNIC number before a Didit session is made (same rules as startVerification). */
   function checkCnicFree(userId, hash) {
     const u = user(userId);
@@ -1399,7 +1408,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
         againstSuspended: Boolean(users.get(c.againstId)?.suspended), againstBanned: Boolean(users.get(c.againstId)?.suspended?.banned) })),
       pendingVerifications: [...users.values()].filter((u) => u.verification.status === 'pending' && !u.deleted)
         .map((u) => ({ id: u.id, name: u.name || '(no name yet)', role: u.role, ref: u.verification.ref, submittedAt: u.verification.submittedAt, phone: live ? u.phone : maskPhone(u.phone),
-          createdAt: u.createdAt ?? null, photos: VERIFY_PHOTOS.filter((k) => u.photos?.[k]), cnicLast4: u.cnic?.last4 ?? null, femaleDigit: u.cnic?.femaleDigit ?? null })),
+          createdAt: u.createdAt ?? null, photos: VERIFY_PHOTOS.filter((k) => u.photos?.[k]), cnicLast4: u.cnic?.last4 ?? null, femaleDigit: u.cnic?.femaleDigit ?? null, precheck: u.verification.precheck ?? null })),
       pendingDrivers: [...users.values()].filter((u) => u.driver?.documentsStatus === 'pending' && !u.deleted)
         .map((u) => ({ id: u.id, name: u.name, verified: u.verification.status === 'approved', phone: live ? u.phone : maskPhone(u.phone), photos: DOC_PHOTOS.filter((k) => u.photos?.[k]), ...u.driver })),
       liveTrips: [...trips.values()].filter((x) => ACTIVE_TRIP.includes(x.status)).map((x) => ({
@@ -1915,7 +1924,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
   reset();
   return {
     live, setApproach, makeReviewers, registerPush, registerStaffPush, takePush, forgetPushTokens, staffPhones: () => (settings.staffTokens ?? []).length, requestDeletion, clientError, takeChanges, markAll, loadParts, takeHints, ridersWith, searchUsers, onlineDrivers: () => [...online.keys()],
-    setFeatures: (f) => { features = { ...features, ...f }; }, relayOutbox, relaySent, needsPhoneCode, sendSignupCode, checkSignupCode, checkCnicFree, kycResult,
+    setFeatures: (f) => { features = { ...features, ...f }; }, relayOutbox, relaySent, setPrecheck, needsPhoneCode, sendSignupCode, checkSignupCode, checkCnicFree, kycResult,
     pinStatus, pinSignIn, notePhoto, hasPhoto, requestTopup, smsReceipt, relayPing: () => mutate(() => { relaySeenAt = now(); mark('m:core'); return { ok: true }; }), whoIs, signOut, resetPin, reportLocation, isBusy, exportState, importState,
     reset, tick, snapshot, trackView, adminState, adminAction,
     startPhone, verifyCode, setProfile, switchRole, startVerification, providerResult, applyDriver,
