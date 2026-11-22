@@ -19,7 +19,7 @@ export function Track({ token }) {
   if (!v) return <div className="shell no-nav page center muted" style={{ paddingTop: 80 }}>Loading…</div>;
   return (
     <div className="shell no-nav">
-      <header className="topbar"><div className="title grow"><span style={{ width: 28, height: 28, borderRadius: '50% 50% 50% 8px', background: '#ff6f61', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900 }}>W</span> Live trip</div></header>
+      <header className="topbar"><div className="title grow"><span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--brand)', color: 'var(--brand-ink)', display: 'grid', placeItems: 'center', fontWeight: 900 }}>N</span> Nisa · Live trip</div></header>
       {!v.ended && <MapView height={260} className="full" points={[{ at: v.pickup, kind: 'pickup', label: v.pickup.name }, { at: v.dropoff, kind: 'dropoff', label: v.dropoff.name }, { at: v.location, kind: 'driver', label: v.driver.name, vehicle: v.vehicle }]} route={{ from: v.pickup, to: v.dropoff, coords: v.path, live: v.status === 'in_progress' }} label="Live location" />}
       <div className="page stack mt">
         {v.alert && <div className="banner danger"><ShieldAlert size={20} /><div className="small grow"><b>{v.riderName} has sent a safety alert.</b><br />Call her now. If you can't reach her, call 15.</div></div>}
