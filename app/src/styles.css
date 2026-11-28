@@ -531,6 +531,8 @@ button.stat { cursor: pointer; }
 .onb-dots button.on { width: 26px; background: var(--brand); }
 .onb-stage, .start-stage { flex: 1 1 auto; min-height: 150px; position: relative; display: grid; place-items: center; }
 .onb-blob { position: absolute; width: min(78vw, 320px); aspect-ratio: 1; border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%; background: var(--brand-soft); }
+/* Dark theme: the 3D art has soft light floor shadows baked in, so it sits on a light stage instead of the dark page. */
+:root[data-theme="dark"] .onb-blob, :root.dark .onb-blob { width: min(92vw, 370px); border-radius: 38%; background: color-mix(in oklab, var(--brand) 12%, #fbf6f4); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .8); }
 .onb-stage img, .start-stage img { position: relative; max-width: min(82%, 340px); max-height: 100%; object-fit: contain; filter: drop-shadow(0 18px 22px rgb(21 19 23 / .16)); animation: onb-in .45s cubic-bezier(.2, .9, .3, 1); }
 @keyframes onb-in { from { transform: translateY(14px) scale(.96); opacity: 0; } }
 .onb-copy { animation: fade .35s; }

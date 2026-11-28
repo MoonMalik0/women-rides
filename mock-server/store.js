@@ -92,6 +92,7 @@ export const PIN_LOCK_MS = 15 * 60_000;
 
 export function createStore({ now = () => Date.now(), random = Math.random, schedule = (fn, ms) => setTimeout(fn, ms), simStepKm = 0.35, bots = false, routeLookup = null, launchZone = null, live = false } = {}) {
   let users, online, requests, trips, cases, alerts, outbox, seq, caseSeq, waitlist, payouts, sessions, audit, settings, topups, receipts, relaySeenAt, deletions, errors;
+  let staffSessions = {}; // safety console sign-ins: token -> expiry (saved, so a server restart doesn't sign staff out)
   // ------------------------------------------------ change tracking (saving + live updates)
   // The pilot server saves only the records that changed (one storage row each) and pushes
   // fresh screens only to the people affected. Reading a record inside a change marks it.
@@ -1775,6 +1776,17 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     return u.id;
   }
   function signOut(token) { sessions.delete(token); return { ok: true }; }
+  /** Safety console sign-ins. add: staffSession(token, expiry); check: staffSession(token) -> expiry or 0; end: staffSession(token, 0). */
+  function staffSession(token, until) {
+    if (until === undefined) return (token && staffSessions[token]) || 0;
+    const t = Date.now(); // same clock as the expiry the API layer sets
+    const next = {};
+    for (const [k, v] of Object.entries(staffSessions)) if (v > t && k !== token) next[k] = v; // drop expired ones too
+    if (until > t) next[token] = until;
+    staffSessions = next;
+    mark('m:core');
+    return until;
+  }
   function resetPin(userId) {
     return mutate(() => {
       const u = user(userId);
@@ -1832,7 +1844,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     if (pre === 'r:') return peek(requests, id);
     if (pre === 's:') return peek(sessions, id);
     switch (k) {
-      case 'm:core': return { seq, caseSeq, settings, relaySeenAt, zoneDeviceCheck, counters };
+      case 'm:core': return { seq, caseSeq, settings, relaySeenAt, zoneDeviceCheck, counters, staffSessions };
       case 'm:online': return [...online];
       case 'm:cases': return cases;
       case 'm:alerts': return alerts.slice(-1000);
@@ -1878,6 +1890,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
     seq = core.seq ?? 0; caseSeq = core.caseSeq ?? 1000; relaySeenAt = core.relaySeenAt ?? null; zoneDeviceCheck = core.zoneDeviceCheck ?? true;
     settings = { commissionPercent: 0, collectNumber: null, minBalance: WALLET.defaultMinBalance, ...(core.settings ?? {}) };
     counters = { commissionTotal: 0, ...(core.counters ?? {}) };
+    staffSessions = core.staffSessions ?? {};
     for (const [k, v] of parts.get('m:online') ?? []) Map.prototype.set.call(online, k, v);
     cases = parts.get('m:cases') ?? []; alerts = parts.get('m:alerts') ?? []; outbox = parts.get('m:outbox') ?? [];
     waitlist = parts.get('m:waitlist') ?? []; payouts = parts.get('m:payouts') ?? []; audit = parts.get('m:audit') ?? [];
@@ -1925,7 +1938,7 @@ export function createStore({ now = () => Date.now(), random = Math.random, sche
   return {
     live, setApproach, makeReviewers, registerPush, registerStaffPush, takePush, forgetPushTokens, staffPhones: () => (settings.staffTokens ?? []).length, requestDeletion, clientError, takeChanges, markAll, loadParts, takeHints, ridersWith, searchUsers, onlineDrivers: () => [...online.keys()],
     setFeatures: (f) => { features = { ...features, ...f }; }, relayOutbox, relaySent, setPrecheck, needsPhoneCode, sendSignupCode, checkSignupCode, checkCnicFree, kycResult,
-    pinStatus, pinSignIn, notePhoto, hasPhoto, requestTopup, smsReceipt, relayPing: () => mutate(() => { relaySeenAt = now(); mark('m:core'); return { ok: true }; }), whoIs, signOut, resetPin, reportLocation, isBusy, exportState, importState,
+    pinStatus, pinSignIn, notePhoto, hasPhoto, requestTopup, smsReceipt, relayPing: () => mutate(() => { relaySeenAt = now(); mark('m:core'); return { ok: true }; }), whoIs, signOut, resetPin, staffSession, reportLocation, isBusy, exportState, importState,
     reset, tick, snapshot, trackView, adminState, adminAction,
     startPhone, verifyCode, setProfile, switchRole, startVerification, providerResult, applyDriver,
     updateSettings, addContact, removeContact, block, deleteAccount,

@@ -240,3 +240,14 @@ test('live: notifications go to phones that registered, and SOS reaches staff ph
   store.forgetPushTokens(['tok-staff-0123456789abcdef']);
   assert.equal(store.staffPhones(), 0);
 });
+
+test('live: safety console stays signed in after the server restarts', async () => {
+  const { store, call } = setup();
+  const admin = (await call('POST', 'admin/login', { password: 'staff-pass' })).body.token;
+  const { put } = store.takeChanges();
+  const again = createStore({ live: true, schedule: () => {} });
+  again.loadParts(new Map([...put].map(([k, v]) => [k, JSON.parse(JSON.stringify(v))])));
+  const api = createApi({ store: again, maps: { routeOrEstimate: async () => null }, live: true, adminPassword: 'staff-pass', pinPepper: 'pep' });
+  assert.equal(api.isAdmin(admin), true);
+  assert.equal(api.isAdmin('not-a-token'), false);
+});

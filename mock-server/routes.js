@@ -60,7 +60,12 @@ export function createApi({ store, maps, live = false, adminPassword = '', pinPe
   // later(promise): run slow work after answering (the Worker saves when it ends). Without it we wait (tests, PC).
   if (store.setFeatures) store.setFeatures({ autoId: Boolean(live && kyc), phoneCodes: Boolean(live && phoneCodes && relayKey) });
   const site = (c) => String(siteUrl || c.origin || '').replace(/\/$/, '');
-  const adminSessions = new Map(); // token -> expiry (memory only: staff sign in again after a server restart)
+  // Safety console sign-ins live in the store (saved with everything else), so staff stay signed in
+  // when the server sleeps and wakes up. Older stores without it fall back to memory.
+  const mem = new Map();
+  const adminSessions = store.staffSession
+    ? { get: (t) => store.staffSession(t), set: (t, until) => store.staffSession(t, until), delete: (t) => store.staffSession(t, 0) }
+    : mem;
   let adminFails = 0, adminLockedUntil = 0;
 
   const hashPin = (pin, salt) => sha256(`${pinPepper}:${salt}:${pin}`);
