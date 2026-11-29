@@ -21,7 +21,7 @@ function currentPosition() {
 
 const inBox = (p, a) => p.lat >= a.minLat && p.lat <= a.maxLat && p.lng >= a.minLng && p.lng <= a.maxLng;
 /** Inside the city, and inside the beta zone when there is one. */
-const inArea = (p, snap) => inBox(p, snap.serviceArea) && (!snap.zone || insideZone(p, snap.zone.polygon));
+export const inArea = (p, snap) => inBox(p, snap.serviceArea) && (!snap.zone || insideZone(p, snap.zone.polygon));
 const areaName = (snap) => snap.zone?.short ?? snap.serviceArea.name;
 
 export function PlacePicker({ title, onPick, onClose, near, exclude }) {

@@ -53,6 +53,28 @@ export function currentPosition() {
   }));
 }
 
+/**
+ * Where this phone is right now, kept up to date while the screen is open (null until known,
+ * or when location is off). Used for the blue "you are here" dot and the default pickup.
+ */
+export function useHere() {
+  const [here, setHere] = useState(null);
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return undefined;
+    let id = null, gone = false;
+    locationNotice().then((ok) => {
+      if (!ok || gone) return;
+      id = navigator.geolocation.watchPosition(
+        (p) => setHere((h) => (h && metres(h, { lat: p.coords.latitude, lng: p.coords.longitude }) < 10 ? h : { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy })),
+        () => { /* no permission or no signal: the map just shows no dot */ },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 },
+      );
+    });
+    return () => { gone = true; if (id != null) navigator.geolocation.clearWatch(id); };
+  }, []);
+  return here;
+}
+
 const MIN_GAP_MS = 8000; // at most one update every 8 s
 const MAX_GAP_MS = 60000; // and at least one a minute, so the server knows she's still there
 const MIN_MOVE_M = 25;

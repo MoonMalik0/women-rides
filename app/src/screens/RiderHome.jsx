@@ -4,7 +4,8 @@ import { suggestFare, minRiderFare } from '@core/offers.js';
 import { promoSplit } from '@core/promo.js';
 import { roadKm, etaMinutes, haversineKm } from '@core/geo.js';
 import { MapView } from '../MapView.jsx';
-import { PlacePicker } from '../PlacePicker.jsx';
+import { PlacePicker, inArea } from '../PlacePicker.jsx';
+import { useHere } from '../gps.jsx';
 import { useDeviceZone, WaitlistCard } from '../Zone.jsx';
 import { api } from '../api.js';
 import { Avatar, Sheet, useApp, useNav } from '../ui.jsx';
@@ -21,7 +22,21 @@ export function RiderHome({ goTab }) {
     return snap.history.map((h) => h.dropoffPlace).filter((p) => p && !seen.has(p.name) && seen.add(p.name)).slice(0, 3);
   }, [snap.history, home?.name, work?.name]);
   const [booking, setBooking] = useState(null); // { pickup?, dropoff? }
-  const origin = home ?? snap.places[0];
+  // Her phone's live position: the blue dot, and the default pickup when she's inside the service area.
+  const here = useHere();
+  const hereIn = Boolean(here && inArea(here, snap));
+  const [herePlace, setHerePlace] = useState(null);
+  const hereKey = hereIn ? `${here.lat.toFixed(3)},${here.lng.toFixed(3)}` : '';
+  useEffect(() => {
+    if (!hereKey) return undefined;
+    let live = true;
+    const at = { lat: here.lat, lng: here.lng };
+    api(`places/reverse?lat=${at.lat}&lng=${at.lng}`)
+      .then((p) => live && setHerePlace({ ...p, ...at, name: !p?.name || p.name === 'Pinned location' ? 'My location' : p.name }))
+      .catch(() => live && setHerePlace({ ...at, name: 'My location', area: '' }));
+    return () => { live = false; };
+  }, [hereKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const origin = (hereIn && herePlace) || home || snap.places[0];
   const device = useDeviceZone(snap.zone);
   const locked = Boolean(snap.zone) && device.status !== 'off' && device.status !== 'inside';
 
@@ -49,7 +64,7 @@ export function RiderHome({ goTab }) {
 
       <div className="home-map">
         <MapView height="100%" label="Women drivers near you" zone={snap.zone?.polygon}
-          points={[{ at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car', vehicle: n.vehicleType }))]} />
+          points={[here ? { at: here, kind: 'me', label: 'You' } : { at: origin, kind: 'pickup', label: home ? 'Home' : origin.name }, ...snap.nearby.map((n) => ({ at: n.location, kind: 'car', vehicle: n.vehicleType }))]} />
         <span className="map-chip"><span className="live-dot" /> {nearby ? `${nearby} women driving nearby` : 'No drivers online right now'}</span>
       </div>
 

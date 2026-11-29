@@ -3,7 +3,7 @@ import { BadgeCheck, CheckCircle2, ChevronRight, Clock, Gauge, MapPin, Menu, Moo
 import { maxCounterFare } from '@core/offers.js';
 import { MapView } from '../MapView.jsx';
 import { LIVE } from '../api.js';
-import { currentPosition } from '../gps.jsx';
+import { currentPosition, useHere } from '../gps.jsx';
 import { Mascot } from '../Mascot.jsx';
 import { VehicleIcon, aVehicle } from '../vehicles.jsx';
 import { Avatar, Banner, EmptyState, Rating, SectionTitle, Segmented, Sheet, Tile, useApp, useNav, PageTop } from '../ui.jsx';
@@ -13,6 +13,7 @@ export function DriverHome({ goTab }) {
   const { snap, me, act } = useApp();
   const nav = useNav();
   const d = snap.driver;
+  const here = useHere();
   const [setup, setSetup] = useState(false);
   const until = me.driver.prefs.onlineUntil;
   const reqs = d.online ? d.requests : [];
@@ -51,7 +52,7 @@ export function DriverHome({ goTab }) {
       <div className="home-map">
         <MapView height="100%" zone={snap.zone?.polygon} label={d.online ? 'You and the ride requests near you' : 'Where you can take rides'}
           points={[
-            ...(d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : []),
+            ...(d.online && d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : here ? [{ at: here, kind: 'me', label: 'You' }] : d.location ? [{ at: d.location, kind: 'driver', label: 'You', vehicle: me.driver.vehicleType }] : []),
             ...reqs.slice(0, 8).map((r) => ({ at: r.pickup, kind: 'pickup', key: `req-${r.id}`, label: r.rider?.name })),
           ]} />
         <span className="map-chip"><span className={cx('live-dot', !d.online && 'off')} /> {d.online ? (reqs.length ? `${reqs.length} pickup${reqs.length > 1 ? 's' : ''} on the map` : `Waiting for ${aVehicle(me.driver.vehicleType)} request`) : 'Riders are ID-verified women'}</span>
